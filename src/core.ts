@@ -11,6 +11,7 @@
 // Build: `npm run build:core` -> dist/languageforge-core.mjs (+ dist/types/*.d.ts).
 
 export * from "./engine";
+export * from "./history";
 export {
   PHONETIC_PACKS, SEMANTIC_PACKS,
   type EffectFamily, type DriftDirection, type DriftAppliesTo,

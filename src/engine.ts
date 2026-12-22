@@ -25,6 +25,18 @@ export type DriftLevel = "dialect" | "sister" | "distant";
 // Structural axis (Gap 2), orthogonal to DriftLevel's intensity axis. "age" never produces
 // a Culture (see ageCulture), so it has no place on this type — it's not a lineage label.
 export type DriftMode = "family" | "family-contact";
+/** How far a derivation drifts: a named level, or a number of sound-change waves (what a
+ *  span of years works out to, see history.ts). */
+export type DriftAmount = DriftLevel | number;
+
+/** Years on the world's calendar. A language's recorded words are its words as they stood
+ *  at `from`. No `to` means still in use. */
+export interface Period { from: number; to?: number; }
+/** liturgical: nobody's mother tongue, but still used in ritual or scholarship. */
+export type LanguageStatus = "living" | "dead" | "liturgical";
+/** stage: the same language later on (Old X to X). branch: a daughter that split off.
+ *  merge: a blend of several. */
+export type LineageRelation = "stage" | "branch" | "merge";
 
 // Gap 4 — place sub-types, each with a default "drift depth": how many ancestor-hops back
 // into a family's lineage to draw a place name's roots/elements from. Features are the
@@ -97,6 +109,10 @@ export interface Culture {
   wear?: number;           // syllables the average root has lost since the proto-language
   soundChanges?: SoundChange[]; // FROZEN at derivation: the exact ordered laws that made this language from its parent(s)
   driftMode?: DriftMode;   // structural operation that produced this culture: family | family-contact
+  period?: Period;         // undefined = undated
+  status?: LanguageStatus; // undefined = living
+  relation?: LineageRelation; // how it came from its parent(s); undefined for roots
+  driftWaves?: number;     // the amount of drift applied, in waves, when it was set by years
   traditionId?: string;    // key into NAMING_TRADITIONS; undefined = procedural generation
 }
 
@@ -154,6 +170,9 @@ function mulberry32(a: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** Keeps ids short however deep a family goes. */
+export const shortHash = (s: string): string => xmur3(s)().toString(36);
 
 export function rngFrom(seed: string): () => number {
   return mulberry32(xmur3(seed)());
@@ -1652,6 +1671,10 @@ export const DRIFT_PRESETS: Record<DriftLevel, number> = {
   distant: 1,
 };
 
+const wavesOf = (amount: DriftAmount): number => typeof amount === "number" ? Math.max(0, amount) : DRIFT_PRESETS[amount];
+const levelOf = (amount: DriftAmount): DriftLevel =>
+  typeof amount !== "number" ? amount : amount <= 0.5 ? "dialect" : amount < 1 ? "sister" : "distant";
+
 /** A wave that would touch less of the vocabulary than this runs on into the next one. */
 const MIN_WAVE_SHARE = 0.15;
 
@@ -1819,12 +1842,12 @@ const shareChanged = (before: string[], after: string[]): number =>
   before.length ? after.filter((w, i) => w !== before[i]).length / before.length : 0;
 
 /** Decide, once per derivation, which sound changes happen. Each pack picks up where this
- *  line left off (`progress`) and offers its next wave's worth of rules, cycling back to the
- *  early wave after the late one. `share` cuts that short: the derivation stops at the rule
- *  that brings it to that share of the words the whole stretch would have changed. */
+ *  line left off (`progress`) and goes through `waves` waves' worth of rules, cycling back to
+ *  the early wave after the late one. A fraction of a wave stops at the rule that brings it
+ *  to that share of the words the whole wave would have changed. */
 function resolveSoundChanges(
   source: { roots: Root[]; stress: Stress; driftProgress?: Record<string, number> },
-  packIds: string[], share: number,
+  packIds: string[], waves: number,
 ): Drift {
   const { stress } = source;
   let words = source.roots.map(r => r.form);
@@ -1834,28 +1857,30 @@ function resolveSoundChanges(
     const pack = DRIFT_PACKS[id];
     if (!pack) continue;
     const all = pack.waves.flatMap(w => w.rules);
-    const start = progress[id] ?? 0;
     const waveEnds = pack.waves.map((_, k) => pack.waves.slice(0, k + 1).reduce((n, w) => n + w.rules.length, 0));
-    const offered: SoundChange[] = [];
-    const changedBy: number[] = [];
-    let w = words;
-    for (let k = 0; k < all.length; k++) {
-      const at = (start + k) % all.length;
-      // stop at the end of a wave once this derivation has something to show for itself
-      if (k > 0 && (at === 0 || waveEnds.includes(at)) && shareChanged(words, w) >= MIN_WAVE_SHARE) break;
-      const rule = all[at];
-      offered.push({ ...rule });
-      w = w.map(x => evolveWord(x, [rule], stress));
-      changedBy.push(shareChanged(words, w));
+    for (let left = waves; left > 1e-9; left -= 1) {
+      const start = progress[id] ?? 0;
+      const offered: SoundChange[] = [];
+      const changedBy: number[] = [];
+      let w = words;
+      for (let k = 0; k < all.length; k++) {
+        const at = (start + k) % all.length;
+        // stop at the end of a wave once this step has something to show for itself
+        if (k > 0 && (at === 0 || waveEnds.includes(at)) && shareChanged(words, w) >= MIN_WAVE_SHARE) break;
+        const rule = all[at];
+        offered.push({ ...rule });
+        w = w.map(x => evolveWord(x, [rule], stress));
+        changedBy.push(shareChanged(words, w));
+      }
+      const target = left * changedBy[changedBy.length - 1];
+      const cut = left >= 1 ? offered.length
+        : target > 0 ? changedBy.findIndex(c => c >= target) + 1
+        : Math.ceil(left * offered.length);
+      const chosen = offered.slice(0, cut);
+      words = words.map(x => evolveWord(x, chosen, stress));
+      changes.push(...chosen);
+      progress[id] = start + cut;
     }
-    const target = share * changedBy[changedBy.length - 1];
-    const cut = share >= 1 ? offered.length
-      : target > 0 ? changedBy.findIndex(c => c >= target) + 1
-      : Math.ceil(share * offered.length);
-    const chosen = offered.slice(0, cut);
-    words = words.map(x => evolveWord(x, chosen, stress));
-    changes.push(...chosen);
-    progress[id] = start + cut;
   }
   return { changes, progress };
 }
@@ -1864,9 +1889,9 @@ export interface DriftForecast { packId: string; share: number; stage: DriftStag
 
 /** What a pack would do to this language next: the share of its words that would change, and
  *  which wave the line has reached. */
-export function forecastDrift(culture: Culture, packIds: string | string[], level: DriftLevel): DriftForecast {
+export function forecastDrift(culture: Culture, packIds: string | string[], amount: DriftAmount): DriftForecast {
   const ids = typeof packIds === "string" ? [packIds] : packIds;
-  const { changes } = resolveSoundChanges(culture, ids, DRIFT_PRESETS[level]);
+  const { changes } = resolveSoundChanges(culture, ids, wavesOf(amount));
   const forms = culture.roots.map(r => r.form);
   const waves = DRIFT_PACKS[ids[0]].waves;
   let at = (culture.driftProgress?.[ids[0]] ?? 0) % waves.reduce((n, w) => n + w.rules.length, 0);
@@ -1879,8 +1904,8 @@ export function forecastDrift(culture: Culture, packIds: string | string[], leve
 
 /** The descent pack to offer first: the one whose effect on this vocabulary comes closest to
  *  changing half of it, so the daughter is clearly different and clearly related. */
-export function suggestDriftPack(culture: Culture, level: DriftLevel = "sister"): string {
-  const miss = (id: string) => Math.abs(forecastDrift(culture, id, level).share - 0.5);
+export function suggestDriftPack(culture: Culture, amount: DriftAmount = "sister"): string {
+  const miss = (id: string) => Math.abs(forecastDrift(culture, id, amount).share - 0.5);
   return Object.keys(DRIFT_PACKS).filter(id => DRIFT_PACKS[id].appliesTo === "descent")
     .map(id => ({ id, d: miss(id) })).sort((a, b) => a.d - b.d)[0].id;
 }
@@ -1927,8 +1952,8 @@ function evolveRoots(roots: Root[], changes: SoundChange[], stress: Stress, reci
 
 /** What fixes a derivation's outcome. No clock and no display name: the same parent, packs
  *  and level always give the same daughter forms. */
-function recipeKey(parents: Culture[], packIds: string[], level: DriftLevel): string {
-  return `${parents.map(p => p.id).join("+")}::${packIds.join("+")}::${level}`;
+function recipeKey(parents: Culture[], packIds: string[], amount: DriftAmount): string {
+  return `${parents.map(p => p.id).join("+")}::${packIds.join("+")}::${amount}`;
 }
 
 /** A daughter keeps her parent's name classes, custom ones included, with evolved endings. */
@@ -1985,16 +2010,16 @@ export function traceWord(root: Root, culture: Culture, allCultures: Culture[]):
 export function deriveCulture(
   parent: Culture,
   name: string,
-  driftLevel: DriftLevel,
+  drift: DriftAmount,
   driftPackIds: string[],
-  overrides: { environment?: string; packs?: string[] } = {},
+  overrides: { environment?: string; packs?: string[]; id?: string } = {},
   spellingMode: SpellingMode = "phonetic",
 ): Culture {
-  const seed = `${name}::from::${parent.id}::${Date.now().toString(36)}`;
+  const seed = overrides.id ?? `${name}::from::${shortHash(parent.id)}::${Date.now().toString(36)}`;
 
-  const { changes: soundChanges, progress } = resolveSoundChanges(parent, driftPackIds, DRIFT_PRESETS[driftLevel]);
+  const { changes: soundChanges, progress } = resolveSoundChanges(parent, driftPackIds, wavesOf(drift));
   const elements = evolveElements(parent.elements, soundChanges, parent.stress);
-  const roots = evolveRoots(parent.roots, soundChanges, parent.stress, recipeKey([parent], driftPackIds, driftLevel), spellingMode)
+  const roots = evolveRoots(parent.roots, soundChanges, parent.stress, recipeKey([parent], driftPackIds, drift), spellingMode)
     .map((r, i) => ({ ...r, etyma: [{ cultureId: parent.id, form: parent.roots[i].form }] }));
 
   const culture: Culture = {
@@ -2016,11 +2041,13 @@ export function deriveCulture(
     defaultGeneration: parent.defaultGeneration ?? "mixed",
     parentIds: [parent.id],
     generation: (parent.generation ?? 0) + 1,
-    driftLevel,
+    driftLevel: levelOf(drift),
+    ...(typeof drift === "number" ? { driftWaves: drift } : {}),
     driftPackIds,
     soundChanges,
     driftProgress: progress,
     driftMode: "family",
+    relation: "branch",
   };
   wearDown(culture, parent.roots, parent.wear ?? 0);
   if (parent.traditionId) culture.traditionId = parent.traditionId;
@@ -2044,15 +2071,15 @@ export function deriveCulture(
 export function mergeCultures(
   parents: Culture[],
   name: string,
-  driftLevel: DriftLevel,
+  drift: DriftAmount,
   driftPackIds: string[],
-  overrides: { environment?: string; packs?: string[] } = {},
+  overrides: { environment?: string; packs?: string[]; id?: string } = {},
   spellingMode: SpellingMode = "phonetic",
 ): Culture {
   if (parents.length < 2) throw new Error("mergeCultures requires at least two parents");
 
-  const seed = `${name}::merge::${parents.map(p => p.id).join("+")}::${Date.now().toString(36)}`;
-  const recipe = recipeKey(parents, driftPackIds, driftLevel);
+  const seed = overrides.id ?? `${name}::merge::${shortHash(parents.map(p => p.id).join("+"))}::${Date.now().toString(36)}`;
+  const recipe = recipeKey(parents, driftPackIds, drift);
   const rng = rngFrom(recipe + "::merge");
 
   const mergeSlot = (slot: Slot, targetSize: number): string[] => {
@@ -2141,9 +2168,11 @@ export function mergeCultures(
     defaultGeneration: parents.find(p => p.defaultGeneration)?.defaultGeneration ?? "mixed",
     parentIds: parents.map(p => p.id),
     generation: Math.max(...parents.map(p => p.generation ?? 0)) + 1,
-    driftLevel,
+    driftLevel: levelOf(drift),
+    ...(typeof drift === "number" ? { driftWaves: drift } : {}),
     driftPackIds,
     driftMode: "family-contact",
+    relation: "merge",
   };
   const inheritedTradition = parents.find(p => p.traditionId)?.traditionId;
   if (inheritedTradition) culture.traditionId = inheritedTradition;
@@ -2151,7 +2180,7 @@ export function mergeCultures(
   // Half strength: a light settling after contact, not a full descent.
   const reached: Record<string, number> = {};
   for (const p of parents) for (const [id, n] of Object.entries(p.driftProgress ?? {})) reached[id] = Math.max(reached[id] ?? 0, n);
-  const { changes: soundChanges, progress } = resolveSoundChanges({ ...culture, driftProgress: reached }, driftPackIds, DRIFT_PRESETS[driftLevel] * 0.5);
+  const { changes: soundChanges, progress } = resolveSoundChanges({ ...culture, driftProgress: reached }, driftPackIds, wavesOf(drift) * 0.5);
   const beforeSettling = culture.roots;
   culture.soundChanges = soundChanges;
   culture.driftProgress = progress;
@@ -2179,26 +2208,26 @@ export interface AgedSnapshot {
   archaic: { elements: ElementSet; roots: Root[]; samples: GeneratedName[] };
   modern: { elements: ElementSet; roots: Root[]; samples: GeneratedName[] };
   packId: string;
-  driftLevel: DriftLevel;
+  drift: DriftAmount;
 }
 
 export function ageCulture(
   culture: Culture,
   packId: string,
-  driftLevel: DriftLevel,
+  drift: DriftAmount,
   category: Category = "personal",
   spellingMode: SpellingMode = "phonetic",
 ): AgedSnapshot {
   if (!DRIFT_PACKS[packId]) throw new Error(`ageCulture: unknown drift pack '${packId}'`);
-  const { changes: soundChanges } = resolveSoundChanges(culture, [packId], DRIFT_PRESETS[driftLevel]);
+  const { changes: soundChanges } = resolveSoundChanges(culture, [packId], wavesOf(drift));
   const modernElements = evolveElements(culture.elements, soundChanges, culture.stress);
-  const modernRoots = evolveRoots(culture.roots, soundChanges, culture.stress, recipeKey([culture], [packId], driftLevel), spellingMode);
+  const modernRoots = evolveRoots(culture.roots, soundChanges, culture.stress, recipeKey([culture], [packId], drift), spellingMode);
   // Ephemeral view-only object — never assigned an id, never persisted, thrown away
   // after this call. culture.roots/elements themselves are never written to.
   const modernView: Culture = { ...culture, elements: modernElements, roots: modernRoots };
 
-  const archaicRng = rngFrom(`${culture.seed}::age::samples::archaic::${packId}::${driftLevel}`);
-  const modernSampleRng = rngFrom(`${culture.seed}::age::samples::modern::${packId}::${driftLevel}`);
+  const archaicRng = rngFrom(`${culture.seed}::age::samples::archaic::${packId}::${drift}`);
+  const modernSampleRng = rngFrom(`${culture.seed}::age::samples::modern::${packId}::${drift}`);
 
   return {
     archaic: {
@@ -2212,7 +2241,7 @@ export function ageCulture(
       samples: generateBatch(modernView, category, 3, "sound", modernSampleRng),
     },
     packId,
-    driftLevel,
+    drift,
   };
 }
 
@@ -2339,6 +2368,42 @@ export function acceptLoanedRoots(borrower: Culture, loanedRoots: Root[]): void 
   refreshSamples(borrower);
 }
 
+// ---------------------------------------------------------------- time
+
+export interface WorldAge { label: string; from: number; }
+/** The world's calendar: the current year, and named ages that label stretches of it. */
+export interface World { now: number; ages: WorldAge[]; }
+
+/** The age a year falls in, or "" if it is before the first one. */
+export function ageAt(world: World, year: number): string {
+  return world.ages.filter(a => a.from <= year).sort((a, b) => b.from - a.from)[0]?.label ?? "";
+}
+
+/** "250 to 900 (Old to Middle), no longer spoken". Empty for an undated language. */
+export function periodText(culture: Culture, world?: World): string {
+  const status = culture.status ?? "living";
+  const fate = status === "dead" ? "no longer spoken" : status === "liturgical" ? "now only liturgical" : "";
+  if (!culture.period) return fate;
+  const { from, to } = culture.period;
+  let text = to === undefined ? `from ${from}` : `${from} to ${to}`;
+  if (world) {
+    const a = ageAt(world, from), b = ageAt(world, to ?? world.now);
+    if (a || b) text += ` (${a && b && a !== b ? `${a} to ${b}` : a || b})`;
+  }
+  return fate ? `${text}, ${fate}` : text;
+}
+
+/** Mint a display name for a language from a source language's own generator. */
+export function mintLanguageName(source: Culture, taken: Iterable<string>, rng?: () => number): string {
+  const used = new Set([...taken].map(n => n.toLowerCase()));
+  const free = generateBatch(source, "personal", 12, undefined, undefined, rng).map(g => g.name).filter(n => !used.has(n.toLowerCase()));
+  if (free.length) return rng ? free.sort((a, b) => a.length - b.length)[0] : free[0];
+  const base = placeholderName(source);
+  let name = base;
+  for (let i = 2; used.has(name.toLowerCase()); i++) name = `${base}${i}`;
+  return name;
+}
+
 // ---------------------------------------------------------------- language page (living note)
 
 const MANAGED_START = "<!-- lf:managed:start -->";
@@ -2397,7 +2462,7 @@ function glossaryNoteTitle(culture: Culture): string {
   return `${culture.name} Glossary`;
 }
 
-function renderManagedInner(culture: Culture, allCultures: Culture[]): string {
+function renderManagedInner(culture: Culture, allCultures: Culture[], world?: World): string {
   const lines: string[] = [];
   lines.push(`# ${culture.name}`);
   lines.push("");
@@ -2407,6 +2472,11 @@ function renderManagedInner(culture: Culture, allCultures: Culture[]): string {
   }
   lines.push(`> ${culture.summary || oneBreath(culture)}`);
   lines.push("");
+  const when = periodText(culture, world);
+  if (when) {
+    lines.push(`Spoken: ${when}.`);
+    lines.push("");
+  }
   if (culture.fromNames?.length) {
     lines.push(`Seeded from your own names: ${culture.fromNames.join(", ")}.`);
     lines.push("");
@@ -2427,7 +2497,7 @@ function renderManagedInner(culture: Culture, allCultures: Culture[]): string {
     const packLabel = culture.driftPackIds?.length ? ` via ${culture.driftPackIds.join(" + ")}` : "";
     const wiki = (c: Culture) => `[[${c.name}]]`;
     if (parents.length === 1) {
-      lines.push(`Descended from: ${wiki(parents[0])} (generation ${culture.generation ?? 1}, drift: ${culture.driftLevel ?? "unknown"}${packLabel})`);
+      lines.push(`${culture.relation === "stage" ? "Grew out of" : "Descended from"}: ${wiki(parents[0])} (generation ${culture.generation ?? 1}, drift: ${culture.driftLevel ?? "unknown"}${packLabel})`);
     } else if (parents.length >= 2) {
       lines.push(`Merged from: ${parents.map(wiki).join(" + ")} (generation ${culture.generation ?? 1}, contact drift: ${culture.driftLevel ?? "unknown"}${packLabel})`);
     }
@@ -2443,7 +2513,9 @@ function renderManagedInner(culture: Culture, allCultures: Culture[]): string {
       lines.push(`Sound changes, in order: ${culture.soundChanges.map(describeSoundChange).join("; ")}.`);
     }
     if (descendants.length > 0) {
-      lines.push(`Descendants: ${descendants.map(wiki).join(", ")}`);
+      const later = descendants.filter(c => c.relation === "stage"), daughters = descendants.filter(c => c.relation !== "stage");
+      if (later.length) lines.push(`Became: ${later.map(wiki).join(", ")}`);
+      if (daughters.length) lines.push(`Descendants: ${daughters.map(wiki).join(", ")}`);
     }
     lines.push("");
   }
@@ -2535,9 +2607,8 @@ function hasHeading(text: string, heading: string): boolean {
 /** Pull user Description prose from a language page body (between ## Description and the next heading / managed block). */
 export function extractDescriptionFromPage(body: string | undefined | null): string {
   if (!body) return "";
-  const m = body.match(/## Description\s*\n([\s\S]*?)(?=\n## |\n<!-- lf:managed:start -->|$)/);
-  if (!m) return "";
-  return m[1].replace(/\s+$/, "").replace(/^\s+/, "");
+  const after = body.split(/^## Description[^\S\n]*$/m)[1];
+  return after ? after.split(/^## |^<!-- lf:managed:start -->/m)[0].trim() : "";
 }
 
 const WHEN_TEXT: Record<DriftWhen, string> = {
@@ -2610,9 +2681,10 @@ export function renderLanguagePage(
   culture: Culture,
   allCultures: Culture[] = [],
   existingBody?: string,
+  world?: World,
 ): string {
   const fm = renderFrontmatter(culture, "language");
-  const managed = `${MANAGED_START}\n${renderManagedInner(culture, allCultures)}${MANAGED_END}`;
+  const managed = `${MANAGED_START}\n${renderManagedInner(culture, allCultures, world)}${MANAGED_END}`;
   const descStub = "## Description\n\n";
   const notesStub = "## Notes\n";
 

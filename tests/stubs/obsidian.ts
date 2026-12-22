@@ -21,6 +21,11 @@ export class FakeEl {
   dataset: Record<string, string> = {};
   constructor(tag = "div", text = "") { this.tag = tag; this.text = text; }
   createEl(tag: string, opts?: { text?: string }) { const e = new FakeEl(tag, opts?.text ?? ""); this.children.push(e); return e; }
+  /** Like the real one, which hands `cls` straight to classList.add. */
+  createSvg(tag: string, opts?: { cls?: string | string[] }) {
+    for (const c of [opts?.cls ?? []].flat()) if (/\s/.test(c)) throw new Error(`createSvg: "${c}" is not one class name`);
+    return this.createEl(tag);
+  }
   createDiv(opts?: { text?: string }) { return this.createEl("div", opts); }
   createSpan(opts?: { text?: string }) { return this.createEl("span", opts); }
   empty() { this.children = []; }
@@ -48,7 +53,7 @@ export class FakeControl {
   buttonEl = new FakeEl("button");
   constructor(kind: string) { this.kind = kind; }
   setValue() { return this; } setPlaceholder() { return this; } setDisabled() { return this; }
-  setCta() { return this; } setTooltip() { return this; } setIcon() { return this; }
+  setCta() { return this; } setDestructive() { return this; } setTooltip() { return this; } setIcon() { return this; }
   setLimits() { return this; } setClass() { return this; }
   setButtonText(t: string) { this.buttonText = t; return this; }
   addOption(value: string, label: string) { this.optionList.push({ value, label }); return this; }

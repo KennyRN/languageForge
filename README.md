@@ -47,10 +47,10 @@ There's two icons for this plugin (but it's still in pre-release so it might dro
 - **Generate names** — open the generator for an existing language.
 - **Import names into a language** — add your own names into a language.
 - **Derive a descendant language** — open the Child tab: age one language into a descendant, blend two or more into a new mixed language, or link two with loanwords.
-- **Age a language in place** — preview archaic vs worn-modern forms of a language.
+- **Age a language in place** — preview archaic vs worn-modern forms of a language, and keep the result as a later stage if you like it.
 - **Connect two languages via contact** — model loanwords between languages.
 - **View language family tree** — open the visual tree.
-- **Edit languages** — rename, adjust, or remove languages.
+- **Edit languages** — rename, date, adjust, or delete languages.
 - **Save a culture card as a note** — write a language page (and glossary) to your vault.
 
 **Evolving languages**
@@ -66,6 +66,14 @@ The **Child** tab has three modes:
 Sound change is regular: when a language turns *k* into *h*, it does so in every word, which is what makes related languages look related. A few words (about 3%) hold out and keep their old form, and are marked irregular. The language page lists the sound changes in order, and the glossary shows each word's history back to its oldest ancestor.
 
 Each sound-change pack unfolds in three waves (early, middle, late). A descendant carries on from where its parent's line had got to, so a long family keeps changing instead of repeating itself. Languages whose words wear down also drift from an ancient feel towards a modern one, with shorter names.
+
+**Time and history**
+
+The **History** tab builds a whole family in one go. Pick a proto-language, say when it was spoken, how many of its descendants are living today and how many lines died out, and it proposes a dated tree: groups that split, languages that pass through *Old* and *Middle* stages, and branches that end. You can change any name, date, pace or sound-change pack before you create it.
+
+Your world has a current year and named ages (Ancient, Old, Middle and Modern to begin with), which you can set on the History tab or in the settings. Years before zero are negative. Between two dated languages, the years decide how far the words drift. Dates are optional: use **Dates** on the Edit tab to add them to a language you already have.
+
+A **branch** splits off and leaves its parent alone. A **later stage** is the same language some centuries on, so the earlier one stops being spoken. Once any language has dates, the family tree becomes a timeline, with dead languages dimmed.
 
 **Naming traditions**
 

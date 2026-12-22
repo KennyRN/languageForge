@@ -185,3 +185,71 @@ test("generation routes through the tradition, and offers every place type", asy
   assert.ok(run(child.id, "cat:place:feature").length >= 20);
   assert.ok(run(plain.id, "class:feminine").every(n => !/\s/.test(n.name)), "a plain language produced tradition-style names");
 });
+
+test("the History tab proposes a family, lets it be edited, and saves it dated", async () => {
+  const plugin = await freshPlugin();
+  const p = mk("Root", "harsh");
+  plugin.upsertCulture(p);
+  plugin.commands.find((c: any) => c.id === "derive-culture").callback();
+  const modal = lastOpened();
+  (modal.contentEl as FakeEl).button("History")!.onclick!();
+  settingButton("Propose a history")!.clickHandler!();
+  const plan = modal.historyPlan;
+  assert.equal(plan.nodes.filter((n: any) => n.status === "living").length, 4);
+  assert.equal(plugin.data.cultures.length, 1, "a proposal must not save anything");
+
+  (modal.contentEl as FakeEl).button("Change")!.onclick!();
+  settingNamed("Name")!.controls[0].changeHandler!("Firstborn");
+  settingButton("Apply")!.clickHandler!();
+  const count = plan.nodes.length;
+  await settingButton(`Create ${count} languages`)!.clickHandler!();
+  assert.equal(plugin.data.cultures.length, count + 1);
+  assert.ok(plugin.data.cultures.some((c: Culture) => c.name === "Firstborn"));
+  const root = plugin.data.cultures.find((c: Culture) => c.id === p.id);
+  assert.equal(root.status, "dead");
+  assert.equal(root.period.from, -2000);
+  assert.ok(plugin.saved.length >= 1);
+});
+
+test("dates drive the Child tab, and a later stage closes its parent on Accept only", async () => {
+  const plugin = await freshPlugin();
+  const a = mk("Alder", "harsh");
+  plugin.upsertCulture(a);
+  plugin.commands.find((c: any) => c.id === "edit-languages").callback();
+  await tick(); await tick();
+  (lastOpened().contentEl as FakeEl).button("Dates")!.onclick!();
+  settingNamed("Begins in")!.controls[0].changeHandler!("-200");
+  await settingButton("Save dates")!.clickHandler!();
+  assert.deepEqual(a.period, { from: -200 });
+
+  plugin.commands.find((c: any) => c.id === "derive-culture").callback();
+  settingNamed("How it comes about")!.controls[0].changeHandler!("stage");
+  settingNamed("Begins in")!.controls[0].changeHandler!("-300");
+  settingButton("Derive language")!.clickHandler!();
+  assert.ok(notices.some(n => /has to begin after Alder does/.test(n)));
+  settingNamed("Begins in")!.controls[0].changeHandler!("400");
+  settingButton("Derive language")!.clickHandler!();
+  const card = lastOpened();
+  assert.equal(card.culture.name, "Middle Alder");
+  assert.deepEqual(a.period, { from: -200 });
+  (card.contentEl as FakeEl).button("Accept culture")!.onclick!();
+  await tick();
+  assert.deepEqual([a.period, a.status], [{ from: -200, to: 400 }, "dead"]);
+});
+
+test("an aged preview can be kept as a stage, and a language can be deleted", async () => {
+  const plugin = await freshPlugin();
+  const a = mk("Alder", "harsh");
+  plugin.upsertCulture(a);
+  plugin.commands.find((c: any) => c.id === "age-culture").callback();
+  settingButton("Age this")!.clickHandler!();
+  settingButton("Preview")!.clickHandler!();
+  settingButton("Keep as a later stage")!.clickHandler!();
+  const card = lastOpened();
+  assert.equal(card.culture.relation, "stage");
+  await plugin.acceptCulture(card.culture);
+  assert.equal(a.status, "dead");
+  await plugin.deleteLanguage(card.culture);
+  assert.deepEqual(plugin.data.cultures.map((c: Culture) => c.name), ["Alder"]);
+  assert.equal(a.status, undefined);
+});

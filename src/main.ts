@@ -10,13 +10,19 @@ import {
   DriftLevel, DriftStage, DRIFT_PACKS, ENV_DEFAULT_PACK, GeneratedName, NameClass,
   Mood, NAMING_TRADITIONS, PlaceType, Register,
   SeedTraits, SpellingMode,
-  acceptLoanedRoots, addClass, ageCulture, classSpecimens, deriveCulture, editClass,
+  acceptLoanedRoots, addClass, ageCulture, classSpecimens, editClass,
   ensureCultureClasses, extractDescriptionFromPage, generateBatch, generateTraditionBatch, importNames,
   makeCultureCard, mergeCultures, parseImportInput, previewContactEdge, forecastDrift, suggestDriftPack,
   regenerateClassEndings, removeClass, renameCulture, renderGlossaryPage, renderLanguagePage,
   resolveClassEndings, resolvePlaceSourceCulture, reverseSeedCulture,
   seedCulture, visibleClasses, placeholderName,
+  DriftAmount, LanguageStatus, World, mintLanguageName, periodText,
 } from "./engine";
+import {
+  ChangeRate, DatedDerivation, HistoryNode, HistoryPlan, buildHistory, checkDates, checkPlan, checkStage, checkWorld, closeForStage,
+  defaultWorld, deriveInTime, driftFor, formatAges, parseAges, parseYear, proposeHistory, removeFromPlan,
+  removeLanguage, suggestStageName, withDescendants,
+} from "./history";
 import { SEMANTIC_PACKS } from "./data";
 import { renderFamilyTreeView } from "./familyTreeView";
 
@@ -33,6 +39,7 @@ interface LanguageForgeData {
   settings: LanguageForgeSettings;
   cultures: Culture[];
   contactEdges: ContactEdge[];
+  world: World;
 }
 
 const DEFAULT_SETTINGS: LanguageForgeSettings = {
@@ -67,7 +74,7 @@ function elevateStackedModal(modal: Modal) {
 }
 
 export default class LanguageForgePlugin extends Plugin {
-  data: LanguageForgeData = { settings: { ...DEFAULT_SETTINGS }, cultures: [], contactEdges: [] };
+  data: LanguageForgeData = { settings: { ...DEFAULT_SETTINGS }, cultures: [], contactEdges: [], world: defaultWorld() };
 
   async onload() {
     const stored = (await this.loadData()) as Partial<LanguageForgeData> | null;
@@ -75,6 +82,7 @@ export default class LanguageForgePlugin extends Plugin {
       this.data.settings = { ...DEFAULT_SETTINGS, ...(stored.settings ?? {}) };
       this.data.cultures = stored.cultures ?? [];
       this.data.contactEdges = stored.contactEdges ?? [];
+      this.data.world = stored.world ?? defaultWorld();
     }
     let migrated = false;
     for (const c of this.data.cultures) {
@@ -274,7 +282,7 @@ export default class LanguageForgePlugin extends Plugin {
     const existing = this.findCultureNote(culture);
     const path = existing?.path ?? this.notePathFor(culture);
     const prior = existing ? await this.app.vault.read(existing) : undefined;
-    const content = renderLanguagePage(culture, this.data.cultures, prior);
+    const content = renderLanguagePage(culture, this.data.cultures, prior, this.data.world);
     if (existing) await this.app.vault.modify(existing, content);
     else await this.app.vault.create(path, content);
     await this.writeGlossaryNote(culture);
@@ -333,11 +341,45 @@ export default class LanguageForgePlugin extends Plugin {
     }
   }
 
-  upsertCulture(culture: Culture) {
-    const i = this.data.cultures.findIndex(c => c.id === culture.id);
-    if (i >= 0) this.data.cultures[i] = culture;
-    else this.data.cultures.push(culture);
+  upsertCulture(...cultures: Culture[]) {
+    for (const culture of cultures) {
+      const i = this.data.cultures.findIndex(c => c.id === culture.id);
+      if (i >= 0) this.data.cultures[i] = culture;
+      else this.data.cultures.push(culture);
+    }
     this.notifyDataChanged();
+  }
+
+  childrenOf(culture: Culture): Culture[] {
+    return this.data.cultures.filter(c => c.parentIds?.includes(culture.id));
+  }
+
+  /** Save a new language. A later stage also closes the earlier one. */
+  async acceptCulture(culture: Culture): Promise<void> {
+    const earlier = culture.relation === "stage" ? this.data.cultures.find(c => c.id === culture.parentIds?.[0]) : undefined;
+    if (earlier) closeForStage(earlier, culture);
+    this.upsertCulture(culture);
+    await this.persist();
+    if (earlier && this.hasCulturePage(earlier)) await this.writeCultureNote(earlier);
+  }
+
+  /** Remove a language and its descendants. Notes in the vault are left alone. */
+  async deleteLanguage(culture: Culture): Promise<void> {
+    this.data.cultures = removeLanguage(this.data.cultures, culture.id);
+    const kept = new Set(this.data.cultures.map(c => c.id));
+    this.data.contactEdges = this.data.contactEdges.filter(e => kept.has(e.donorId) && kept.has(e.borrowerId));
+    this.notifyDataChanged();
+    await this.persist();
+  }
+
+  /** Returns what is wrong, or null once saved. */
+  async setWorld(world: World): Promise<string | null> {
+    const problem = checkWorld(world, this.data.cultures);
+    if (problem) return problem;
+    this.data.world = world;
+    this.notifyDataChanged();
+    await this.persist();
+    return null;
   }
 }
 
@@ -375,8 +417,8 @@ const DRIFT_STAGE_TEXT: Record<DriftStage, string> = {
 };
 
 /** What a derivation would do to this parent, in one or two sentences. */
-function forecastText(parent: Culture, packIds: string[], level: DriftLevel): string {
-  const f = forecastDrift(parent, packIds, level);
+function forecastText(parent: Culture, packIds: string[], amount: DriftAmount): string {
+  const f = forecastDrift(parent, packIds, amount);
   return `This would change about ${Math.round(f.share * 100)}% of ${parent.name}'s words, starting from ${DRIFT_STAGE_TEXT[f.stage]}: ${f.stageDescription}`;
 }
 
@@ -468,22 +510,26 @@ function mountGenSubTabs(
   return { activeGen: resolved, pane, cultures: active?.cultures ?? [] };
 }
 
-/** Mint a display name from a source culture's name generator; avoid collisions. */
-function mintChildDisplayName(source: Culture, existing: Culture[]): string {
-  const taken = new Set(existing.map(c => c.name.toLowerCase()));
-  for (const g of generateBatch(source, "personal", 12)) {
-    if (!taken.has(g.name.toLowerCase())) return g.name;
-  }
-  let fallback = placeholderName(source);
-  if (taken.has(fallback.toLowerCase())) {
-    fallback = `${fallback}${Math.floor(Math.random() * 90 + 10)}`;
-  }
-  return fallback;
+const RATES: { value: ChangeRate; label: string }[] = [
+  { value: "conservative", label: "Conservative (half the usual pace)" },
+  { value: "normal", label: "Normal" },
+  { value: "fast", label: "Fast (twice the usual pace)" },
+];
+
+const STATUSES: { value: LanguageStatus; label: string }[] = [
+  { value: "living", label: "Living" },
+  { value: "dead", label: "Dead" },
+  { value: "liturgical", label: "Liturgical (ritual or scholarly use only)" },
+];
+
+/** Where a new daughter or stage starts unless the user says otherwise. */
+function defaultStartYear(parent: Culture, world: World): string {
+  return parent.period ? String(Math.min(parent.period.to ?? world.now, world.now, parent.period.from + 500)) : "";
 }
 
 // ---------------------------------------------------------------- create language (tabbed: New / Seeded / Child / Edit)
 
-type CreateLangTab = "new" | "seeded" | "child" | "edit";
+type CreateLangTab = "new" | "seeded" | "child" | "history" | "edit";
 type ChildMode = "branch" | "contact" | "blend";
 
 class CreateLanguageModal extends Modal {
@@ -508,6 +554,18 @@ class CreateLanguageModal extends Modal {
   childDriftPackTouched = false;
   childSpellingMode: SpellingMode = "phonetic";
   childEnvironment = "none";
+  childRelation: "branch" | "stage" = "branch";
+  childFrom = "";
+  childFromTouched = false;
+  childRate: ChangeRate = "normal";
+  // History tab: a proposed family, edited here and saved only on "Create"
+  historyProtoId = "";
+  historyStart = "";
+  historyLiving = 4;
+  historyExtinct = 1;
+  historyRate: ChangeRate = "normal";
+  historyPlan: HistoryPlan | null = null;
+  historyEditing: string | null = null;
   // Contact mode (Gap 3) — donor lends to borrower
   contactDonorId = "";
   contactBorrowerId = "";
@@ -539,6 +597,9 @@ class CreateLanguageModal extends Modal {
     return firstParent ? suggestDriftPack(firstParent) : descentPackIds()[0] ?? "";
   }
 
+  takenNames(): string[] { return this.plugin.data.cultures.map(c => c.name); }
+  mintName(source: Culture): string { return mintLanguageName(source, this.takenNames()); }
+
   /** The chosen pack, plus the optional second one. */
   childPackIds(): string[] {
     return [...new Set([this.childDriftPackId, this.childSecondPackId])].filter(id => id !== "");
@@ -549,8 +610,13 @@ class CreateLanguageModal extends Modal {
     this.render();
   }
 
+  private panes: HTMLElement | null = null;
+  private renderedTab: CreateLangTab | null = null;
+
   render() {
     const { contentEl } = this;
+    // Redrawing the same tab must not throw the reader back to the top of it.
+    const scroll = this.renderedTab === this.tab ? this.panes?.scrollTop ?? 0 : 0;
     contentEl.empty();
     contentEl.addClass("languageforge-modal");
     contentEl.createEl("h2", { text: "Languages", cls: "lf-modal-title" });
@@ -562,6 +628,7 @@ class CreateLanguageModal extends Modal {
       { id: "new", label: "New" },
       { id: "seeded", label: "Seeded" },
       { id: "child", label: "Child" },
+      { id: "history", label: "History" },
       { id: "edit", label: "Edit" },
     ];
     for (const d of defs) {
@@ -578,10 +645,14 @@ class CreateLanguageModal extends Modal {
     if (this.tab === "new") this.renderNewTab(panes, footer);
     else if (this.tab === "seeded") this.renderSeededTab(panes, footer);
     else if (this.tab === "child") this.renderChildTab(panes, footer);
+    else if (this.tab === "history") this.renderHistoryTab(panes, footer);
     else {
       footer.remove();
       void this.renderEditTab(panes);
     }
+    this.panes = panes;
+    this.renderedTab = this.tab;
+    panes.scrollTop = scroll;
   }
 
   renderNewTab(parent: HTMLElement, footer: HTMLElement) {
@@ -765,20 +836,39 @@ class CreateLanguageModal extends Modal {
         });
       });
 
-    this.mountChildCommonControls(parent, this.plugin.data.cultures.find(c => c.id === this.branchParentId));
+    const { world } = this.plugin.data;
+    const chosen = this.plugin.data.cultures.find(c => c.id === this.branchParentId);
+    if (chosen && !this.childFromTouched) this.childFrom = defaultStartYear(chosen, world);
+
+    new Setting(parent).setName("How it comes about")
+      .setDesc("A branch splits off and leaves its parent as it was. A later stage is the parent itself, some centuries on, so the parent stops being spoken.")
+      .addDropdown(d => {
+        d.addOption("branch", "A branch");
+        d.addOption("stage", "A later stage of the same language");
+        d.setValue(this.childRelation).onChange(v => (this.childRelation = v as "branch" | "stage"));
+      });
+
+    this.mountChildCommonControls(parent, chosen);
 
     buttons.addButton(b => b.setButtonText("Derive language").setCta().onClick(() => {
       const overrides = this.childOverrides();
       const parentCulture = this.plugin.data.cultures.find(c => c.id === this.branchParentId);
       if (!parentCulture) { new Notice("Pick a parent language first."); return; }
+      const from = parentCulture.period ? parseYear(this.childFrom) : undefined;
+      if (from === null) { new Notice("Give the starting year as a whole number, such as 450 or -1200."); return; }
+      const siblings = this.plugin.childrenOf(parentCulture);
+      const problem = (from !== undefined ? checkDates({ from }, world, [parentCulture]) : null)
+        ?? (this.childRelation === "stage" ? checkStage(parentCulture, from, siblings) : null);
+      if (problem) { new Notice(problem); return; }
       let name = this.childName.trim();
-      if (!name) name = mintChildDisplayName(parentCulture, this.plugin.data.cultures);
+      if (!name) name = this.childRelation === "stage" ? suggestStageName(parentCulture, world, this.takenNames(), from) : this.mintName(parentCulture);
       else if (this.plugin.data.cultures.some(c => c.name.toLowerCase() === name.toLowerCase())) {
         new Notice("A culture with that name already exists."); return;
       }
-      const culture = deriveCulture(
-        parentCulture, name, this.childDriftLevel, this.childPackIds(), overrides, this.childSpellingMode,
-      );
+      const culture = deriveInTime(parentCulture, {
+        name, relation: this.childRelation, from, rate: this.childRate, drift: this.childDriftLevel,
+        packIds: this.childPackIds(), overrides, spelling: this.childSpellingMode,
+      });
       const twin = this.plugin.data.cultures.find(c =>
         c.parentIds?.length === 1 && c.parentIds[0] === parentCulture.id
         && JSON.stringify(c.soundChanges) === JSON.stringify(culture.soundChanges));
@@ -798,20 +888,36 @@ class CreateLanguageModal extends Modal {
         .onChange(v => (this.childName = v.trim())));
 
     let updatePackHint = () => {};
-    new Setting(parent).setName("Drift")
-      .setDesc("How far the branch has diverged from its parent.")
-      .addDropdown(d => {
-        for (const lvl of DRIFT_LEVELS) d.addOption(lvl.value, lvl.label);
-        d.setValue(this.childDriftLevel).onChange(v => {
-          this.childDriftLevel = v as DriftLevel;
+    if (forecastFor?.period) {
+      new Setting(parent).setName("Begins in")
+        .setDesc(`The year its words are recorded from. ${forecastFor.name} begins in ${forecastFor.period.from}, and the years between them set how far it drifts.`)
+        .addText(t => t.setValue(this.childFrom).onChange(v => {
+          this.childFrom = v;
+          this.childFromTouched = true;
           updatePackHint();
+        }));
+      new Setting(parent).setName("Pace of change")
+        .addDropdown(d => {
+          for (const r of RATES) d.addOption(r.value, r.label);
+          d.setValue(this.childRate).onChange(v => { this.childRate = v as ChangeRate; updatePackHint(); });
         });
-      });
+    } else {
+      new Setting(parent).setName("Drift")
+        .setDesc("How far it has diverged from its parent. Give the parent dates (Edit tab) to set this in years instead.")
+        .addDropdown(d => {
+          for (const lvl of DRIFT_LEVELS) d.addOption(lvl.value, lvl.label);
+          d.setValue(this.childDriftLevel).onChange(v => {
+            this.childDriftLevel = v as DriftLevel;
+            updatePackHint();
+          });
+        });
+    }
 
     const packHint = parent.createEl("p", { cls: "lf-hint" });
     updatePackHint = () => {
       const pack = DRIFT_PACKS[this.childDriftPackId];
-      const forecast = forecastFor ? ` ${forecastText(forecastFor, this.childPackIds(), this.childDriftLevel)}` : "";
+      const amount = forecastFor && driftFor(forecastFor, { from: parseYear(this.childFrom) ?? undefined, rate: this.childRate, drift: this.childDriftLevel });
+      const forecast = forecastFor && amount ? ` ${forecastText(forecastFor, this.childPackIds(), amount)}` : "";
       packHint.setText(pack ? `${pack.plainDescription} ${pack.why}${forecast}` : "");
     };
     new Setting(parent).setName("Sound-change pack")
@@ -901,7 +1007,7 @@ class CreateLanguageModal extends Modal {
       if (parents.length < 2) { new Notice("Pick at least two parent languages."); return; }
 
       let name = this.childName.trim();
-      if (!name) name = mintChildDisplayName(parents[0], this.plugin.data.cultures);
+      if (!name) name = this.mintName(parents[0]);
       else if (this.plugin.data.cultures.some(c => c.name.toLowerCase() === name.toLowerCase())) {
         new Notice("A culture with that name already exists."); return;
       }
@@ -1073,6 +1179,176 @@ class CreateLanguageModal extends Modal {
     }
   }
 
+  /** Languages a history can start from: nothing has come from them yet and they never ended. */
+  historySources(): Culture[] {
+    return this.plugin.data.cultures.filter(c => c.period?.to === undefined && this.plugin.childrenOf(c).length === 0);
+  }
+
+  renderHistoryTab(parent: HTMLElement, footer: HTMLElement) {
+    const { world, cultures } = this.plugin.data;
+    parent.createEl("p", {
+      text: "Start from a proto-language and get its whole family, dated, down to the present: groups that split, languages that pass through older stages, and lines that die out. Change whatever you like, then create it. Nothing is saved until you do.",
+      cls: "lf-hint",
+    });
+    const buttons = new Setting(footer);
+    buttons.addButton(b => b.setButtonText("Cancel").onClick(() => this.close()));
+
+    const sources = this.historySources();
+    if (sources.length === 0) {
+      parent.createEl("p", {
+        text: "There is no language to start from. Create one on the New or Seeded tab; it needs to have no descendants yet.",
+        cls: "lf-hint",
+      });
+      return;
+    }
+    const proto = sources.find(c => c.id === this.historyProtoId) ?? sources[0];
+    this.historyProtoId = proto.id;
+    const reset = () => {
+      if (!this.historyPlan) return;
+      this.historyPlan = null;
+      this.render();
+    };
+
+    new Setting(parent).setName("Proto-language")
+      .setDesc("The ancestor of the family. Only languages without descendants are listed.")
+      .addDropdown(d => {
+        for (const c of sources) d.addOption(c.id, c.name);
+        d.setValue(proto.id).onChange(v => { this.historyProtoId = v; this.historyPlan = null; this.render(); });
+      });
+
+    mountWorldSettings(parent, this.plugin, reset);
+
+    if (proto.period) {
+      parent.createEl("p", { text: `${proto.name} begins in ${proto.period.from}, so the history starts there.`, cls: "lf-hint" });
+    } else {
+      if (!this.historyStart) this.historyStart = String(world.now - 3000);
+      new Setting(parent).setName("Proto-language spoken from")
+        .setDesc("Years before zero are negative.")
+        .addText(t => t.setValue(this.historyStart).onChange(v => { this.historyStart = v; }));
+    }
+    const count = (name: string, desc: string, from: number, to: number, value: number, set: (n: number) => void) =>
+      new Setting(parent).setName(name).setDesc(desc).addDropdown(d => {
+        for (let i = from; i <= to; i++) d.addOption(String(i), String(i));
+        d.setValue(String(value)).onChange(v => set(Number(v)));
+      });
+    count("Languages spoken today", "How many of its descendants are still living.", 1, 8, this.historyLiving, n => (this.historyLiving = n));
+    count("Lines that died out", "Side branches that end before the present.", 0, 4, this.historyExtinct, n => (this.historyExtinct = n));
+    new Setting(parent).setName("Pace of change")
+      .setDesc("You can change this for a single language afterwards.")
+      .addDropdown(d => {
+        for (const r of RATES) d.addOption(r.value, r.label);
+        d.setValue(this.historyRate).onChange(v => (this.historyRate = v as ChangeRate));
+      });
+
+    buttons.addButton(b => {
+      b.setButtonText(this.historyPlan ? "Propose another" : "Propose a history").onClick(() => {
+        const start = proto.period?.from ?? parseYear(this.historyStart);
+        if (start === null) { new Notice("Give the starting year as a whole number, such as -2000."); return; }
+        if (this.plugin.data.world.now - start < 100) { new Notice("Leave at least 100 years between the proto-language and the current year."); return; }
+        this.historyPlan = proposeHistory(proto, {
+          start, living: this.historyLiving, extinct: this.historyExtinct, rate: this.historyRate,
+          seed: Math.random().toString(36).slice(2), taken: this.takenNames(),
+        }, this.plugin.data.world);
+        this.historyEditing = null;
+        this.render();
+        this.panes?.querySelector(".lf-history-heading")?.scrollIntoView();
+      });
+      if (!this.historyPlan) b.setCta();
+    });
+
+    const plan = this.historyPlan;
+    if (!plan) return;
+    const taken = cultures.filter(c => c.id !== proto.id).map(c => c.name);
+    this.renderHistoryPlan(parent, proto, plan, taken);
+
+    buttons.addButton(b => b.setButtonText(`Create ${plan.nodes.length} languages`).setCta().onClick(async () => {
+      const problems = checkPlan(proto, plan, world, taken);
+      if (problems.length) { new Notice(problems[0].problem); return; }
+      const built = buildHistory(proto, plan);
+      this.historyPlan = null;
+      this.plugin.upsertCulture(built.proto, ...built.cultures);
+      await this.plugin.persist();
+      if (this.plugin.hasCulturePage(built.proto)) await this.plugin.writeCultureNote(built.proto);
+      this.close();
+      new Notice(`Created ${built.cultures.length} languages from ${proto.name}.`);
+      new FamilyTreeModal(this.app, this.plugin).open();
+    }));
+  }
+
+  /** The proposed family as an indented list. One word is followed through every language. */
+  renderHistoryPlan(parent: HTMLElement, proto: Culture, plan: HistoryPlan, taken: string[]) {
+    const { world } = this.plugin.data;
+    new Setting(parent).setName("Proposed history").setHeading().setClass("lf-history-heading");
+    const problems = checkPlan(proto, plan, world, taken);
+    for (const p of problems) parent.createEl("p", { text: p.problem, cls: "lf-hint lf-problem" });
+
+    // Follow the most-used word that is long enough to show its changes.
+    const shown = proto.roots.map((r, i) => ({ r, i })).filter(x => x.r.form.length >= 5).sort((a, b) => b.r.weight - a.r.weight)[0]?.i ?? 0;
+    const built = problems.length ? null : buildHistory(proto, plan);
+    if (built) {
+      parent.createEl("p", { text: `Each line ends with the word for "${proto.roots[shown].meaning}", ${proto.roots[shown].form} in ${proto.name}.`, cls: "lf-hint" });
+    }
+    const depthOf = (n: HistoryNode): number => {
+      const up = plan.nodes.find(p => p.key === n.parentKey);
+      return up ? depthOf(up) + 1 : 0;
+    };
+    const list = parent.createDiv({ cls: "lf-history" });
+    const mountRow = (n: HistoryNode) => {
+      const culture = built?.cultures[plan.nodes.indexOf(n)];
+      const row = list.createDiv({ cls: "lf-history-row" + (n.status === "living" ? "" : " is-dead") });
+      row.style.marginLeft = `${depthOf(n) * 18}px`;
+      row.createSpan({ text: n.name, cls: "lf-history-name" });
+      const packs = n.packIds.map(id => DRIFT_PACK_LABELS[id] ?? id).join(" + ");
+      row.createSpan({
+        text: [culture ? periodText(culture, world) : `from ${n.from}`, n.relation === "stage" ? "later stage" : "", packs]
+          .filter(Boolean).join(" · "),
+        cls: "lf-history-detail",
+      });
+      if (culture) row.createSpan({ text: culture.roots[shown].form, cls: "lf-history-word" });
+      const edit = row.createEl("button", { text: this.historyEditing === n.key ? "Done" : "Change" });
+      edit.onclick = () => {
+        this.historyEditing = this.historyEditing === n.key ? null : n.key;
+        this.render();
+      };
+      if (this.historyEditing === n.key) this.mountHistoryEditor(list, plan, n);
+      for (const kid of plan.nodes.filter(k => k.parentKey === n.key)) mountRow(kid);
+    };
+    for (const n of plan.nodes.filter(k => k.parentKey === null)) mountRow(n);
+  }
+
+  mountHistoryEditor(parent: HTMLElement, plan: HistoryPlan, n: HistoryNode) {
+    const box = parent.createDiv({ cls: "lf-history-editor" });
+    new Setting(box).setName("Name").addText(t => t.setValue(n.name).onChange(v => { n.name = v; }));
+    new Setting(box).setName("Begins in").addText(t => t.setValue(String(n.from)).onChange(v => { n.from = parseYear(v) ?? n.from; }));
+    new Setting(box).setName("Status").addDropdown(d => {
+      for (const s of STATUSES) d.addOption(s.value, s.label);
+      d.setValue(n.status).onChange(v => {
+        n.status = v as LanguageStatus;
+        if (n.status === "living") delete n.to;
+        this.render();
+      });
+    });
+    if (n.status !== "living" && !plan.nodes.some(k => k.parentKey === n.key)) {
+      new Setting(box).setName("Ends in").addText(t => t.setValue(n.to === undefined ? "" : String(n.to))
+        .onChange(v => { const y = parseYear(v); if (y === null) delete n.to; else n.to = y; }));
+    }
+    new Setting(box).setName("Sound-change pack").addDropdown(d => {
+      for (const id of descentPackIds()) d.addOption(id, DRIFT_PACK_LABELS[id] ?? id);
+      d.setValue(n.packIds[0]).onChange(v => { n.packIds = [v]; });
+    });
+    new Setting(box).setName("Pace of change").addDropdown(d => {
+      for (const r of RATES) d.addOption(r.value, r.label);
+      d.setValue(n.rate).onChange(v => { n.rate = v as ChangeRate; });
+    });
+    new Setting(box)
+      .addButton(b => b.setButtonText("Remove this and its descendants").onClick(() => {
+        this.historyPlan = removeFromPlan(plan, n.key);
+        this.historyEditing = null;
+        this.render();
+      }))
+      .addButton(b => b.setButtonText("Apply").setCta().onClick(() => this.render()));
+  }
+
   async renderEditTab(parent: HTMLElement) {
     if (this.plugin.data.cultures.length === 0) {
       parent.createEl("p", {
@@ -1115,6 +1391,8 @@ class CreateLanguageModal extends Modal {
         text: c.summary?.trim() || "—",
         cls: "lf-gen-summary",
       });
+      const when = periodText(c, this.plugin.data.world);
+      if (when) block.createEl("p", { text: `Spoken: ${when}.`, cls: "lf-gen-summary" });
       const desc = this.editDescriptions.get(c.id)?.trim();
       block.createEl("p", {
         text: desc || "No description yet — add one under ## Description on the language page.",
@@ -1136,6 +1414,11 @@ class CreateLanguageModal extends Modal {
           this.render();
         }).open();
       };
+
+      const datesBtn = row.createEl("button", { text: "Dates" });
+      datesBtn.onclick = () => new DatesModal(this.app, this.plugin, c, () => this.render()).open();
+      const deleteBtn = row.createEl("button", { text: "Delete" });
+      deleteBtn.onclick = () => new DeleteLanguageModal(this.app, this.plugin, c, () => this.render()).open();
 
       row.createDiv({ cls: "lf-gen-spacer" });
 
@@ -1199,6 +1482,9 @@ class CultureCardModal extends Modal {
     }
 
     contentEl.createEl("p", { text: card.summary, cls: "lf-onebreath" });
+
+    const when = periodText(this.culture, this.plugin.data.world);
+    if (when) contentEl.createEl("p", { text: `Spoken: ${when}.`, cls: "lf-hint" });
 
     if (this.culture.fromNames?.length) {
       contentEl.createEl("p", {
@@ -1278,8 +1564,7 @@ class CultureCardModal extends Modal {
         new Notice("Culture discarded — nothing was saved.");
       });
       addBtn("Accept culture", async () => {
-        this.plugin.upsertCulture(this.culture);
-        await this.plugin.persist();
+        await this.plugin.acceptCulture(this.culture);
         this.close();
         new Notice(`${this.culture.name} saved.`);
         new CreatePagePromptModal(this.app, this.plugin, this.culture).open();
@@ -1301,6 +1586,128 @@ class CultureCardModal extends Modal {
     this.contentEl.empty();
     this.onDismiss?.();
   }
+}
+
+const AGES_HELP = "Write ages as a name and a year, such as Old: -500, Modern: 700.";
+
+/** The world's clock, as edited from the History tab. */
+function mountWorldSettings(parent: HTMLElement, plugin: LanguageForgePlugin, onSaved: () => void) {
+  const { world } = plugin.data;
+  const draft = { now: String(world.now), ages: formatAges(world.ages) };
+  const save = async () => {
+    const now = parseYear(draft.now), ages = parseAges(draft.ages);
+    const problem = now === null ? "Give the current year as a whole number."
+      : ages === null ? AGES_HELP
+      : await plugin.setWorld({ now, ages });
+    if (problem) new Notice(problem); else onSaved();
+  };
+  // Saved when the box is left, not on every keystroke: "1" on the way to "1200" is a year too.
+  const onCommit = (input: HTMLInputElement) => input.addEventListener("change", () => { void save(); });
+  new Setting(parent).setName("Current year")
+    .setDesc("The present day in your world. Living languages are spoken up to this year.")
+    .addText(t => { t.setValue(draft.now).onChange(v => { draft.now = v; }); onCommit(t.inputEl); });
+  new Setting(parent).setName("Named ages")
+    .setDesc("Each age and the year it starts, separated by commas.")
+    .addText(t => { t.setValue(draft.ages).onChange(v => { draft.ages = v; }); onCommit(t.inputEl); });
+}
+
+/** When a language was spoken, and whether it still is. Never changes its words. */
+class DatesModal extends Modal {
+  plugin: LanguageForgePlugin;
+  culture: Culture;
+  onDone: () => void;
+  from: string;
+  to: string;
+  status: LanguageStatus;
+
+  constructor(app: App, plugin: LanguageForgePlugin, culture: Culture, onDone: () => void) {
+    super(app);
+    this.plugin = plugin;
+    this.culture = culture;
+    this.onDone = onDone;
+    this.from = culture.period ? String(culture.period.from) : "";
+    this.to = culture.period?.to === undefined ? "" : String(culture.period.to);
+    this.status = culture.status ?? "living";
+  }
+
+  onOpen() {
+    elevateStackedModal(this);
+    const { contentEl } = this;
+    contentEl.addClass("languageforge-modal");
+    contentEl.createEl("h2", { text: `Dates for ${this.culture.name}` });
+    contentEl.createEl("p", {
+      text: `The current year is ${this.plugin.data.world.now}. Changing dates never changes words that already exist; new daughters and stages use the dates to work out how far they drift.`,
+      cls: "lf-hint",
+    });
+    new Setting(contentEl).setName("Begins in").setDesc("Leave blank for a language without dates.")
+      .addText(t => t.setPlaceholder("-1200").setValue(this.from).onChange(v => (this.from = v)));
+    new Setting(contentEl).setName("Ends in").setDesc("Only for a language that is no longer anyone's mother tongue.")
+      .addText(t => t.setValue(this.to).onChange(v => (this.to = v)));
+    new Setting(contentEl).setName("Status").addDropdown(d => {
+      for (const s of STATUSES) d.addOption(s.value, s.label);
+      d.setValue(this.status).onChange(v => (this.status = v as LanguageStatus));
+    });
+    const buttons = new Setting(contentEl);
+    buttons.addButton(b => b.setButtonText("Cancel").onClick(() => this.close()));
+    buttons.addButton(b => b.setButtonText("Save dates").setCta().onClick(() => this.save()));
+  }
+
+  async save() {
+    const from = this.from.trim() ? parseYear(this.from) : undefined;
+    const to = this.to.trim() ? parseYear(this.to) : undefined;
+    if (from === null || to === null) { new Notice("Give years as whole numbers, such as 450 or -1200."); return; }
+    if (from === undefined && to !== undefined) { new Notice("Give a starting year as well."); return; }
+    if (from !== undefined) {
+      const parents = this.plugin.data.cultures.filter(c => this.culture.parentIds?.includes(c.id));
+      const problem = checkDates({ from, to, status: this.status }, this.plugin.data.world, parents, this.plugin.childrenOf(this.culture));
+      if (problem) { new Notice(problem); return; }
+      this.culture.period = to === undefined ? { from } : { from, to };
+    } else {
+      delete this.culture.period;
+    }
+    this.culture.status = this.status;
+    this.plugin.upsertCulture(this.culture);
+    await this.plugin.persist();
+    if (this.plugin.hasCulturePage(this.culture)) await this.plugin.writeCultureNote(this.culture);
+    this.close();
+    this.onDone();
+  }
+
+  onClose() { this.contentEl.empty(); }
+}
+
+class DeleteLanguageModal extends Modal {
+  plugin: LanguageForgePlugin;
+  culture: Culture;
+  onDone: () => void;
+
+  constructor(app: App, plugin: LanguageForgePlugin, culture: Culture, onDone: () => void) {
+    super(app);
+    this.plugin = plugin;
+    this.culture = culture;
+    this.onDone = onDone;
+  }
+
+  onOpen() {
+    elevateStackedModal(this);
+    const { contentEl } = this;
+    contentEl.addClass("languageforge-modal");
+    contentEl.createEl("h2", { text: `Delete ${this.culture.name}?` });
+    const others = withDescendants(this.plugin.data.cultures, this.culture.id).filter(c => c.id !== this.culture.id);
+    contentEl.createEl("p", {
+      text: (others.length ? `Everything that comes from it goes too: ${others.map(c => c.name).join(", ")}. ` : "")
+        + "This cannot be undone. Language pages already in your vault are left where they are.",
+    });
+    const buttons = new Setting(contentEl);
+    buttons.addButton(b => b.setButtonText("Keep").onClick(() => this.close()));
+    buttons.addButton(b => b.setButtonText(others.length ? `Delete ${others.length + 1} languages` : "Delete language").setDestructive().onClick(async () => {
+      await this.plugin.deleteLanguage(this.culture);
+      this.close();
+      this.onDone();
+    }));
+  }
+
+  onClose() { this.contentEl.empty(); }
 }
 
 /** After accepting a new language — ask before writing vault notes. */
@@ -1763,12 +2170,38 @@ class AgeCultureModal extends Modal {
   driftLevel: DriftLevel = "sister";
   spellingMode: SpellingMode = "phonetic";
   snapshot: AgedSnapshot | null = null;
+  /** The settings the preview was made with, so that keeping it keeps what was shown. */
+  private previewed: Pick<DatedDerivation, "from" | "rate" | "drift" | "packIds" | "spelling"> | null = null;
+  from: string;
+  rate: ChangeRate = "normal";
+  stageName = "";
 
   constructor(app: App, plugin: LanguageForgePlugin, culture: Culture) {
     super(app);
     this.plugin = plugin;
     this.culture = culture;
     this.packId = suggestDriftPack(culture);
+    this.from = defaultStartYear(culture, plugin.data.world);
+  }
+
+  private amount(): DriftAmount {
+    return driftFor(this.culture, { from: parseYear(this.from) ?? undefined, rate: this.rate, drift: this.driftLevel });
+  }
+
+  /** Save what the preview shows as a later stage of this language. */
+  private saveStage() {
+    if (!this.previewed) return;
+    const { world, cultures } = this.plugin.data;
+    const { from } = this.previewed;
+    const problem = (from !== undefined ? checkDates({ from }, world, [this.culture]) : null)
+      ?? checkStage(this.culture, from, this.plugin.childrenOf(this.culture));
+    if (problem) { new Notice(problem); return; }
+    const taken = cultures.map(c => c.name);
+    const name = this.stageName.trim() || suggestStageName(this.culture, world, taken, from);
+    if (taken.some(n => n.toLowerCase() === name.toLowerCase())) { new Notice("A culture with that name already exists."); return; }
+    const stage = deriveInTime(this.culture, { ...this.previewed, name, relation: "stage" });
+    this.close();
+    new CultureCardModal(this.app, this.plugin, stage, true).open();
   }
 
   render() {
@@ -1777,14 +2210,14 @@ class AgeCultureModal extends Modal {
     contentEl.addClass("languageforge-modal");
     contentEl.createEl("h2", { text: `Age ${this.culture.name} in place` });
     contentEl.createEl("p", {
-      text: "A single language, aged: archaic and worn-modern forms shown side by side. This doesn't create a new language or touch the family tree.",
+      text: "A single language, aged: archaic and worn-modern forms shown side by side. Previewing changes nothing. If you like the result you can keep it as a later stage of the language.",
       cls: "lf-hint",
     });
 
     const packHint = contentEl.createEl("p", { cls: "lf-hint" });
     const updatePackHint = () => {
       const pack = DRIFT_PACKS[this.packId];
-      packHint.setText(pack ? `${pack.plainDescription} ${pack.why} ${forecastText(this.culture, [this.packId], this.driftLevel)}` : "");
+      packHint.setText(pack ? `${pack.plainDescription} ${pack.why} ${forecastText(this.culture, [this.packId], this.amount())}` : "");
     };
     new Setting(contentEl).setName("Sound-change pack")
       .addDropdown(d => {
@@ -1793,12 +2226,23 @@ class AgeCultureModal extends Modal {
       });
     updatePackHint();
 
-    new Setting(contentEl).setName("Drift")
-      .setDesc("How far the modern form has worn from the archaic one.")
-      .addDropdown(d => {
-        for (const lvl of DRIFT_LEVELS) d.addOption(lvl.value, lvl.label);
-        d.setValue(this.driftLevel).onChange(v => { this.driftLevel = v as DriftLevel; updatePackHint(); });
-      });
+    if (this.culture.period) {
+      new Setting(contentEl).setName("Aged to the year")
+        .setDesc(`${this.culture.name} begins in ${this.culture.period.from}. The years between set how far it wears.`)
+        .addText(tx => tx.setValue(this.from).onChange(v => { this.from = v; updatePackHint(); }));
+      new Setting(contentEl).setName("Pace of change")
+        .addDropdown(d => {
+          for (const r of RATES) d.addOption(r.value, r.label);
+          d.setValue(this.rate).onChange(v => { this.rate = v as ChangeRate; updatePackHint(); });
+        });
+    } else {
+      new Setting(contentEl).setName("Drift")
+        .setDesc("How far the modern form has worn from the archaic one.")
+        .addDropdown(d => {
+          for (const lvl of DRIFT_LEVELS) d.addOption(lvl.value, lvl.label);
+          d.setValue(this.driftLevel).onChange(v => { this.driftLevel = v as DriftLevel; updatePackHint(); });
+        });
+    }
 
     new Setting(contentEl).setName("Spelling")
       .setDesc("Etymological keeps blended-compound spellings visible; phonetic respells everything to the worn sound.")
@@ -1809,7 +2253,12 @@ class AgeCultureModal extends Modal {
       });
 
     new Setting(contentEl).addButton(b => b.setButtonText("Preview").setCta().onClick(() => {
-      this.snapshot = ageCulture(this.culture, this.packId, this.driftLevel, "personal", this.spellingMode);
+      const from = this.culture.period ? parseYear(this.from) : undefined;
+      if (from === null) { new Notice("Give the year as a whole number, such as 450 or -1200."); return; }
+      const problem = from !== undefined ? checkDates({ from }, this.plugin.data.world, [this.culture]) : null;
+      if (problem) { new Notice(problem); return; }
+      this.previewed = { from, rate: this.rate, drift: this.driftLevel, packIds: [this.packId], spelling: this.spellingMode };
+      this.snapshot = ageCulture(this.culture, this.packId, this.amount(), "personal", this.spellingMode);
       this.render();
     }));
 
@@ -1827,6 +2276,10 @@ class AgeCultureModal extends Modal {
       };
       renderColumn("Archaic", this.snapshot.archaic.samples);
       renderColumn("Modern", this.snapshot.modern.samples);
+      new Setting(contentEl).setName("Name of the later stage")
+        .setDesc(`Optional. Keeping it adds a new language that ${this.culture.name} turned into.`)
+        .addText(tx => tx.setValue(this.stageName).onChange(v => (this.stageName = v)))
+        .addButton(b => b.setButtonText("Keep as a later stage").onClick(() => this.saveStage()));
     }
 
     new Setting(contentEl).addButton(b => b.setButtonText("Close").onClick(() => this.close()));
@@ -1894,7 +2347,7 @@ class FamilyTreeModal extends Modal {
       return;
     }
 
-    renderFamilyTreeView(panes, this.plugin.data.cultures, (cultureId) => {
+    renderFamilyTreeView(panes, this.plugin.data.cultures, this.plugin.data.world, (cultureId) => {
       const culture = this.plugin.data.cultures.find(c => c.id === cultureId);
       if (!culture) return;
       // Keep the family tree open; Generate is its own stacked window.
@@ -2441,15 +2894,44 @@ class LanguageForgeSettingTab extends PluginSettingTab {
           },
         },
       },
+      {
+        name: "Current year",
+        desc: "The present day in your world. Living languages are spoken up to this year.",
+        control: { type: "text", key: "worldNow", defaultValue: String(defaultWorld().now), validate: (v: string) => this.worldProblem("worldNow", v) },
+      },
+      {
+        name: "Named ages",
+        desc: "Each age and the year it starts, separated by commas. Years before zero are negative.",
+        control: { type: "text", key: "worldAges", defaultValue: formatAges(defaultWorld().ages), validate: (v: string) => this.worldProblem("worldAges", v) },
+      },
     ];
   }
 
+  /** What is wrong with a typed current year or list of ages; shown under the setting. */
+  private worldProblem(key: "worldNow" | "worldAges", value: string): string | undefined {
+    if (key === "worldAges") return parseAges(value) ? undefined : AGES_HELP;
+    const now = parseYear(value);
+    if (now === null) return "Give the year as a whole number.";
+    return checkWorld({ now, ages: this.plugin.data.world.ages }, this.plugin.data.cultures) ?? undefined;
+  }
+
   getControlValue(key: string): unknown {
+    if (key === "worldNow") return String(this.plugin.data.world.now);
+    if (key === "worldAges") return formatAges(this.plugin.data.world.ages);
     return this.plugin.data.settings[key as keyof LanguageForgeSettings];
   }
 
   async setControlValue(key: string, value: unknown): Promise<void> {
     const settings = this.plugin.data.settings;
+    if ((key === "worldNow" || key === "worldAges") && typeof value === "string") {
+      if (this.worldProblem(key, value)) return;
+      const { now, ages } = this.plugin.data.world;
+      await this.plugin.setWorld({
+        now: key === "worldNow" ? parseYear(value) ?? now : now,
+        ages: key === "worldAges" ? parseAges(value) ?? ages : ages,
+      });
+      return;
+    }
     if (key === "folder") {
       settings.folder = (typeof value === "string" && value.trim()) || DEFAULT_SETTINGS.folder;
     } else if (key === "batchSize" && typeof value === "number") {
