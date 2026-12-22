@@ -696,9 +696,7 @@ var DRIFT_PACKS = {
       { "from": "d", "to": "t", "when": "always", "gloss": "voiced stop hardens" },
       { "from": "g", "to": "k", "when": "always", "gloss": "voiced stop hardens" },
       { "from": "v", "to": "f", "when": "final", "gloss": "final obstruent devoices (easier to release)" },
-      { "from": "z", "to": "s", "when": "final", "gloss": "final obstruent devoices" },
-      { "from": "thh", "to": "th", "when": "always", "gloss": "tidy: a stop spirantising beside an existing th leaves th, not thh" },
-      { "from": "hh", "to": "h", "when": "always", "gloss": "tidy: doubled h simplifies" }
+      { "from": "z", "to": "s", "when": "final", "gloss": "final obstruent devoices" }
     ]
   },
   "prestige_exonym": {
@@ -3179,10 +3177,11 @@ function makeCultureCard(culture, shuffle = 0) {
   return { summary: culture.summary || oneBreath(culture), samples, packs: culture.appliedPacks, glossaryPreview };
 }
 var DRIFT_PRESETS = {
-  dialect: 0.15,
-  sister: 0.4,
-  distant: 0.7
+  dialect: 0.35,
+  sister: 0.65,
+  distant: 1
 };
+var IRREGULAR_RATE = 0.03;
 var MOOD_DEFAULT_DRIFT_PACK = {
   harsh: "germanic_hardening",
   soft: "romance_softening",
@@ -3190,70 +3189,152 @@ var MOOD_DEFAULT_DRIFT_PACK = {
   grand: "celtic_lenition",
   exotic: "vowel_melting"
 };
-var DRIFT_VOWELS = "aeiou";
-function escapeRegExp(s) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-function applyOneRule(word, rule) {
-  const f = escapeRegExp(rule.from);
-  switch (rule.when) {
-    case "always":
-      return word.replace(new RegExp(f, "g"), rule.to);
-    case "intervocalic":
-      return word.replace(new RegExp(`(?<=[${DRIFT_VOWELS}])${f}(?=[${DRIFT_VOWELS}])`, "g"), rule.to);
-    case "initial":
-      return word.replace(new RegExp(`^${f}`), rule.to);
-    case "final":
-      return word.replace(new RegExp(`${f}$`), rule.to);
-    case "after_vowel":
-      return word.replace(new RegExp(`(?<=[${DRIFT_VOWELS}])${f}`, "g"), rule.to);
-    case "before_vowel":
-      return word.replace(new RegExp(`${f}(?=[${DRIFT_VOWELS}])`, "g"), rule.to);
-    case "after_consonant":
-      return word.replace(new RegExp(`(?<=[^${DRIFT_VOWELS}])${f}`, "g"), rule.to);
-    case "before_consonant":
-      return word.replace(new RegExp(`${f}(?=[^${DRIFT_VOWELS}])`, "g"), rule.to);
-    case "unstressed": {
-      const m = word.match(new RegExp(`[${DRIFT_VOWELS}]`));
-      if (!m || m.index === void 0) return word;
-      const headEnd = m.index + 1;
-      return word.slice(0, headEnd) + word.slice(headEnd).replace(new RegExp(f, "g"), rule.to);
+var WHOLE_WORD = { initial: true, final: true };
+var SLOT_EDGES = {
+  start: { initial: true, final: false },
+  middle: { initial: false, final: false },
+  end: { initial: false, final: true }
+};
+function applyOneRule(word, rule, edges) {
+  const { from, to, when } = rule;
+  const vowelAt = (i) => i >= 0 && i < word.length && VOWELS.has(word[i]);
+  const consonantAt = (i) => i >= 0 && i < word.length && !VOWELS.has(word[i]);
+  const firstVowel = when === "unstressed" ? [...word].findIndex((c) => VOWELS.has(c)) : -1;
+  const eligible = (i) => {
+    const after = i + from.length;
+    switch (when) {
+      case "always":
+        return true;
+      case "intervocalic":
+        return vowelAt(i - 1) && vowelAt(after);
+      case "initial":
+        return edges.initial && i === 0;
+      case "final":
+        return edges.final && after === word.length;
+      case "after_vowel":
+        return vowelAt(i - 1);
+      case "before_vowel":
+        return vowelAt(after);
+      case "after_consonant":
+        return consonantAt(i - 1);
+      case "before_consonant":
+        return consonantAt(after);
+      case "unstressed":
+        return firstVowel >= 0 && i > firstVowel;
     }
-  }
-}
-function driftWord(rng, word, pack, intensity) {
-  const hasLeadingDash = word.startsWith("-");
-  const hasCap = /^[A-Z]/.test(word.replace(/^-/, ""));
-  let w = word.replace(/^-/, "").toLowerCase();
-  for (const rule of pack.rules) {
-    if (rng() < intensity) w = applyOneRule(w, rule);
-  }
-  if (w.length === 0) w = word.replace(/^-/, "").toLowerCase();
-  if (hasCap) w = w[0].toUpperCase() + w.slice(1);
-  return hasLeadingDash ? "-" + w : w;
-}
-function driftWordWithPacks(rng, word, packs, intensity) {
-  return packs.reduce((acc, pack) => driftWord(rng, acc, pack, intensity), word);
-}
-function driftElementSet(rng, elements, packs, intensity) {
-  return {
-    start: elements.start.map((el) => driftWordWithPacks(rng, el, packs, intensity)),
-    middle: elements.middle.map((el) => driftWordWithPacks(rng, el, packs, intensity)),
-    end: elements.end.map((el) => driftWordWithPacks(rng, el, packs, intensity))
   };
+  let out = "";
+  for (let i = 0; i < word.length; ) {
+    if (word.startsWith(from, i) && eligible(i)) {
+      out += to;
+      i += from.length;
+    } else out += word[i++];
+  }
+  return out;
 }
-function driftRootForm(rng, root, packs, intensity, spellingMode) {
-  if (spellingMode === "etymological" && root.origin.includes("+")) return root.form;
-  return driftWordWithPacks(rng, root.form, packs, intensity);
+function repairWord(word, edges) {
+  let w = word.replace(/([bcdfghjklmnpqrstvwxz])\1{2,}/g, "$1$1").replace(/([cdgkpst])hh+/g, "$1h").replace(/hh+/g, "h").replace(/fh/g, "f").replace(/[aeiou]{3,}/g, (m) => m.slice(0, 2));
+  if (edges.final) {
+    w = w.replace(/([^aeiouylr])([lr])$/, "$1e$2").replace(/([^aeiouylrmn])([mn])$/, "$1e$2");
+  }
+  return w;
+}
+function evolveForm(form, changes, edges) {
+  const dash = form.startsWith("-");
+  const core = form.replace(/^-/, "");
+  const hasVowel = (w2) => /[aeiouy]/.test(w2);
+  let w = core.toLowerCase();
+  for (const rule of changes) {
+    const next = applyOneRule(w, rule, edges);
+    if (next === w) continue;
+    if (next.length === 0 || hasVowel(w) && !hasVowel(next)) continue;
+    w = repairWord(next, edges);
+  }
+  if (/^[A-Z]/.test(core)) w = cap(w);
+  return dash ? "-" + w : w;
+}
+function evolveWord(form, changes) {
+  return evolveForm(form, changes, form.startsWith("-") ? SLOT_EDGES.end : WHOLE_WORD);
+}
+function evolveElements(elements, changes) {
+  const run = (slot) => elements[slot].map((el) => evolveForm(el, changes, SLOT_EDGES[slot]));
+  return { start: run("start"), middle: run("middle"), end: run("end") };
+}
+function resolveSoundChanges(roots, elements, packs, share) {
+  let words = roots.map((r) => r.form);
+  let els = elements;
+  const out = [];
+  for (const pack of packs) {
+    const live = [];
+    let w = words, e = els;
+    pack.rules.forEach((rule, i) => {
+      const nextW = w.map((x) => evolveWord(x, [rule])), nextE = evolveElements(e, [rule]);
+      if (nextW.some((x, k) => x !== w[k]) || JSON.stringify(nextE) !== JSON.stringify(e)) live.push(i);
+      w = nextW;
+      e = nextE;
+    });
+    const cut = share >= 1 ? pack.rules.length : live.length ? live[Math.ceil(share * live.length) - 1] + 1 : Math.ceil(share * pack.rules.length);
+    const chosen = pack.rules.slice(0, cut).map((r) => ({ ...r }));
+    words = words.map((x) => evolveWord(x, chosen));
+    els = evolveElements(els, chosen);
+    out.push(...chosen);
+  }
+  return out;
+}
+function evolveRoots(roots, changes, recipe, spellingMode) {
+  return roots.map((r) => {
+    const root = { ...r };
+    delete root.irregular;
+    if (spellingMode === "etymological" && r.origin.includes("+")) return root;
+    const regular = evolveWord(r.form, changes);
+    if (regular === r.form) return root;
+    if (rngFrom(`${recipe}::irregular::${r.meaning}::${r.form}`)() < IRREGULAR_RATE) root.irregular = { expected: regular };
+    else root.form = regular;
+    return root;
+  });
+}
+function recipeKey(parents, packIds, level) {
+  return `${parents.map((p) => p.id).join("+")}::${packIds.join("+")}::${level}`;
+}
+function evolveClasses(classes, changes) {
+  return classes.map((c) => ({
+    ...c,
+    ...c.endings ? { endings: [...new Set(c.endings.map((e) => evolveForm(e, changes, SLOT_EDGES.end)))] } : {},
+    ...c.rootPolicy ? { rootPolicy: {
+      ...c.rootPolicy,
+      include: [...c.rootPolicy.include],
+      ...c.rootPolicy.exclude ? { exclude: [...c.rootPolicy.exclude] } : {}
+    } } : {}
+  }));
+}
+function traceWord(root, culture, allCultures) {
+  var _a, _b;
+  const steps = [];
+  const seen = /* @__PURE__ */ new Set();
+  let word = root, at = culture;
+  while (word && at && !seen.has(at.id)) {
+    seen.add(at.id);
+    const step = { cultureId: at.id, cultureName: at.name, form: word.form };
+    if (word.irregular) step.irregular = word.irregular;
+    const etyma = (_a = word.etyma) != null ? _a : [];
+    if (etyma.length > 1) step.blendedWith = etyma.slice(1);
+    steps.unshift(step);
+    const up = etyma[0];
+    if (!up) break;
+    const meaning = word.meaning;
+    at = allCultures.find((c) => c.id === up.cultureId);
+    word = at == null ? void 0 : at.roots.find((r) => r.meaning === meaning && r.form === up.form);
+    if (!word) steps.unshift({ cultureId: up.cultureId, cultureName: (_b = at == null ? void 0 : at.name) != null ? _b : "a lost ancestor", form: up.form });
+  }
+  return steps;
 }
 function deriveCulture(parent, name, driftLevel, driftPackIds, overrides = {}, spellingMode = "phonetic") {
-  var _a, _b, _c, _d;
-  const intensity = DRIFT_PRESETS[driftLevel];
+  var _a, _b, _c, _d, _e;
   const packs = driftPackIds.map((id) => DRIFT_PACKS[id]).filter((p) => !!p);
   const seed = `${name}::from::${parent.id}::${Date.now().toString(36)}`;
-  const rng = rngFrom(seed + "::drift");
-  const elements = driftElementSet(rng, parent.elements, packs, intensity);
-  const roots = parent.roots.map((r) => ({ ...r, form: driftRootForm(rng, r, packs, intensity, spellingMode) }));
+  const soundChanges = resolveSoundChanges(parent.roots, parent.elements, packs, DRIFT_PRESETS[driftLevel]);
+  const elements = evolveElements(parent.elements, soundChanges);
+  const roots = evolveRoots(parent.roots, soundChanges, recipeKey([parent], driftPackIds, driftLevel), spellingMode).map((r, i) => ({ ...r, etyma: [{ cultureId: parent.id, form: parent.roots[i].form }] }));
   const culture = {
     id: seed,
     name,
@@ -3275,13 +3356,17 @@ function deriveCulture(parent, name, driftLevel, driftPackIds, overrides = {}, s
     generation: ((_c = parent.generation) != null ? _c : 0) + 1,
     driftLevel,
     driftPackIds,
+    soundChanges,
     driftMode: "family"
   };
   if (parent.traditionId) culture.traditionId = parent.traditionId;
   if ((_d = overrides.packs) == null ? void 0 : _d.length) {
     applySemanticPacks(culture, [.../* @__PURE__ */ new Set([...culture.appliedPacks, ...overrides.packs])]);
   }
-  seedGenderClasses(culture);
+  if ((_e = parent.classes) == null ? void 0 : _e.length) {
+    culture.classes = evolveClasses(parent.classes, soundChanges);
+    culture.gendered = parent.gendered;
+  } else seedGenderClasses(culture);
   refreshSamples(culture);
   culture.summary = oneBreath(culture);
   return culture;
@@ -3291,7 +3376,8 @@ function mergeCultures(parents, name, driftLevel, driftPackIds, overrides = {}, 
   if (parents.length < 2) throw new Error("mergeCultures requires at least two parents");
   const packs = driftPackIds.map((id) => DRIFT_PACKS[id]).filter((p) => !!p);
   const seed = `${name}::merge::${parents.map((p) => p.id).join("+")}::${Date.now().toString(36)}`;
-  const rng = rngFrom(seed + "::merge");
+  const recipe = recipeKey(parents, driftPackIds, driftLevel);
+  const rng = rngFrom(recipe + "::merge");
   const mergeSlot = (slot, targetSize) => {
     const per = Math.max(1, Math.round(targetSize / parents.length));
     const pooled = parents.flatMap((p) => sample(rng, p.elements[slot], per));
@@ -3317,7 +3403,7 @@ function mergeCultures(parents, name, driftLevel, driftPackIds, overrides = {}, 
   for (const p of parents) {
     for (const r of p.roots) {
       if (!byMeaning.has(r.meaning)) byMeaning.set(r.meaning, []);
-      byMeaning.get(r.meaning).push(r);
+      byMeaning.get(r.meaning).push({ ...r, etyma: [{ cultureId: p.id, form: r.form }] });
     }
   }
   const roots = [];
@@ -3338,8 +3424,9 @@ function mergeCultures(parents, name, driftLevel, driftPackIds, overrides = {}, 
       meaning,
       origin: `${a.origin}+${b.origin}`,
       weight: Math.min(3, Math.max(a.weight, b.weight)),
-      tags: [.../* @__PURE__ */ new Set([...(_a = a.tags) != null ? _a : [], ...(_b = b.tags) != null ? _b : []])]
+      tags: [.../* @__PURE__ */ new Set([...(_a = a.tags) != null ? _a : [], ...(_b = b.tags) != null ? _b : []])],
       // ?? guards roots saved before tags existed
+      etyma: [...a.etyma, ...b.etyma]
     });
   }
   const modeOf = (values) => {
@@ -3384,9 +3471,10 @@ function mergeCultures(parents, name, driftLevel, driftPackIds, overrides = {}, 
   };
   const inheritedTradition = (_f = parents.find((p) => p.traditionId)) == null ? void 0 : _f.traditionId;
   if (inheritedTradition) culture.traditionId = inheritedTradition;
-  const intensity = DRIFT_PRESETS[driftLevel] * 0.5;
-  culture.elements = driftElementSet(rng, culture.elements, packs, intensity);
-  culture.roots = culture.roots.map((r) => ({ ...r, form: driftRootForm(rng, r, packs, intensity, spellingMode) }));
+  const soundChanges = resolveSoundChanges(culture.roots, culture.elements, packs, DRIFT_PRESETS[driftLevel] * 0.5);
+  culture.soundChanges = soundChanges;
+  culture.elements = evolveElements(culture.elements, soundChanges);
+  culture.roots = evolveRoots(culture.roots, soundChanges, recipe, spellingMode);
   if ((_g = overrides.packs) == null ? void 0 : _g.length) {
     applySemanticPacks(culture, [.../* @__PURE__ */ new Set([...culture.appliedPacks, ...overrides.packs])]);
   }
@@ -3398,13 +3486,9 @@ function mergeCultures(parents, name, driftLevel, driftPackIds, overrides = {}, 
 function ageCulture(culture, packId, driftLevel, category = "personal", spellingMode = "phonetic") {
   const pack = DRIFT_PACKS[packId];
   if (!pack) throw new Error(`ageCulture: unknown drift pack '${packId}'`);
-  const intensity = DRIFT_PRESETS[driftLevel];
-  const driftRng = rngFrom(`${culture.seed}::age::${packId}::${driftLevel}`);
-  const modernElements = driftElementSet(driftRng, culture.elements, [pack], intensity);
-  const modernRoots = culture.roots.map((r) => ({
-    ...r,
-    form: driftRootForm(driftRng, r, [pack], intensity, spellingMode)
-  }));
+  const soundChanges = resolveSoundChanges(culture.roots, culture.elements, [pack], DRIFT_PRESETS[driftLevel]);
+  const modernElements = evolveElements(culture.elements, soundChanges);
+  const modernRoots = evolveRoots(culture.roots, soundChanges, recipeKey([culture], [packId], driftLevel), spellingMode);
   const modernView = { ...culture, elements: modernElements, roots: modernRoots };
   const archaicRng = rngFrom(`${culture.seed}::age::samples::archaic::${packId}::${driftLevel}`);
   const modernSampleRng = rngFrom(`${culture.seed}::age::samples::modern::${packId}::${driftLevel}`);
@@ -3470,7 +3554,7 @@ function previewContactEdge(donor, borrower, edge, category = "personal") {
   const existingForms = borrower.roots.map((r) => r.form.toLowerCase());
   const loanedRoots = [];
   for (const donorRoot of chosen) {
-    const reshaped = driftWordWithPacks(rng, donorRoot.form, [reshapePack], 1);
+    const reshaped = evolveWord(donorRoot.form, reshapePack.rules);
     if (!legalOnset(reshaped)) continue;
     if (existingForms.some((f) => levenshtein(reshaped.toLowerCase(), f) < 2)) continue;
     existingForms.push(reshaped.toLowerCase());
@@ -3546,7 +3630,7 @@ function glossaryNoteTitle(culture) {
   return `${culture.name} Glossary`;
 }
 function renderManagedInner(culture, allCultures) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o;
   const lines = [];
   lines.push(`# ${culture.name}`);
   lines.push("");
@@ -3587,6 +3671,10 @@ function renderManagedInner(culture, allCultures) {
       }).filter((s) => !!s).join(" ");
       if (flavor) lines.push(`*${flavor}*`);
     }
+    if ((_j = culture.soundChanges) == null ? void 0 : _j.length) {
+      lines.push("");
+      lines.push(`Sound changes, in order: ${culture.soundChanges.map(describeSoundChange).join("; ")}.`);
+    }
     if (descendants.length > 0) {
       lines.push(`Descendants: ${descendants.map(wiki).join(", ")}`);
     }
@@ -3594,7 +3682,7 @@ function renderManagedInner(culture, allCultures) {
   }
   lines.push("## Sample names");
   lines.push("");
-  const samples = ((_j = culture.sampleNames) == null ? void 0 : _j.length) ? culture.sampleNames : makeCultureCard(culture).samples.map((s) => ({
+  const samples = ((_k = culture.sampleNames) == null ? void 0 : _k.length) ? culture.sampleNames : makeCultureCard(culture).samples.map((s) => ({
     name: s.name,
     pronunciation: s.pronunciation,
     category: s.category,
@@ -3620,12 +3708,12 @@ function renderManagedInner(culture, allCultures) {
   lines.push("");
   lines.push("Paste romanised names (Latin letters) via **Import names\u2026** to bend this language's sounds. Raw non-Latin script is skipped.");
   lines.push("");
-  if ((_k = culture.importedNames) == null ? void 0 : _k.length) {
+  if ((_l = culture.importedNames) == null ? void 0 : _l.length) {
     lines.push("Imported into this language:");
     lines.push("");
     for (const n of culture.importedNames) lines.push(`- ${n}`);
     lines.push("");
-  } else if ((_l = culture.fromNames) == null ? void 0 : _l.length) {
+  } else if ((_m = culture.fromNames) == null ? void 0 : _m.length) {
     lines.push(`Seeded at creation from: ${culture.fromNames.join(", ")}.`);
     lines.push("");
   } else {
@@ -3646,10 +3734,10 @@ function renderManagedInner(culture, allCultures) {
     let roots = "\u2014";
     if (cls.rootPolicy) {
       const bits = [...cls.rootPolicy.include];
-      if ((_m = cls.rootPolicy.exclude) == null ? void 0 : _m.length) bits.push(`\u2212${cls.rootPolicy.exclude.join(",\u2212")}`);
+      if ((_n = cls.rootPolicy.exclude) == null ? void 0 : _n.length) bits.push(`\u2212${cls.rootPolicy.exclude.join(",\u2212")}`);
       roots = `${cls.rootPolicy.mode}: ${bits.join(", ")}`;
     }
-    const meaning = (_n = cls.generation) != null ? _n : "inherit";
+    const meaning = (_o = cls.generation) != null ? _o : "inherit";
     const classSamples = classSpecimens(culture, cls.id, 2).join(", ") || "\u2014";
     lines.push(`| ${cls.label} | ${ends} | ${roots} | ${meaning} | ${classSamples} |`);
   }
@@ -3675,24 +3763,54 @@ function extractDescriptionFromPage(body) {
   if (!m) return "";
   return m[1].replace(/\s+$/, "").replace(/^\s+/, "");
 }
-function renderGlossaryManagedInner(culture) {
+var WHEN_TEXT = {
+  always: "everywhere",
+  intervocalic: "between vowels",
+  initial: "at the start of a word",
+  final: "at the end of a word",
+  after_vowel: "after a vowel",
+  before_vowel: "before a vowel",
+  after_consonant: "after a consonant",
+  before_consonant: "before a consonant",
+  unstressed: "in unstressed syllables"
+};
+function describeSoundChange(c) {
+  return `${c.to ? `${c.from} > ${c.to}` : `${c.from} is lost`} ${WHEN_TEXT[c.when]}`;
+}
+function historyCell(root, culture, allCultures) {
+  const steps = traceWord(root, culture, allCultures);
+  if (steps.length < 2) return "";
+  const path = steps.map((s, i) => {
+    let text = (i === 0 ? "\\*" : "") + s.form.toLowerCase();
+    if (s.blendedWith) text += ` (blended with ${s.blendedWith.map((e) => e.form.toLowerCase()).join(", ")})`;
+    if (s.irregular) text += ` (irregular; expected ${s.irregular.expected.toLowerCase()})`;
+    return text;
+  });
+  return path.join(" > ");
+}
+function renderGlossaryManagedInner(culture, allCultures) {
   const lines = [];
   lines.push(`# ${glossaryNoteTitle(culture)}`);
   lines.push("");
   lines.push(`Part of [[${culture.name}]].`);
   lines.push("");
-  lines.push("| Form | Meaning | Frequency |");
-  lines.push("|---|---|---|");
+  const inherited = culture.roots.some((r) => {
+    var _a;
+    return (_a = r.etyma) == null ? void 0 : _a.length;
+  });
+  lines.push(inherited ? "| Form | Meaning | Frequency | History |" : "| Form | Meaning | Frequency |");
+  lines.push(inherited ? "|---|---|---|---|" : "|---|---|---|");
   for (const r of culture.roots.slice().sort((a, b) => b.weight - a.weight)) {
-    lines.push(`| ${r.form} | ${r.meaning} | ${weightLabel(r.weight)} |`);
+    const row = `| ${r.form} | ${r.meaning} | ${weightLabel(r.weight)} |`;
+    lines.push(inherited ? `${row} ${historyCell(r, culture, allCultures)} |` : row);
   }
   lines.push("");
   return lines.join("\n");
 }
-function renderGlossaryPage(culture, existingBody) {
+function renderGlossaryPage(culture, allCultures = [], existingBody) {
   const fm = renderFrontmatter(culture, "glossary");
   const managed = `${MANAGED_START}
-${renderGlossaryManagedInner(culture)}${MANAGED_END}`;
+${renderGlossaryManagedInner(culture, allCultures)}${MANAGED_END}`;
   if (!existingBody) return `${fm}
 
 ${managed}
@@ -4399,7 +4517,7 @@ var LanguageForgePlugin = class extends import_obsidian.Plugin {
     const existing = this.findGlossaryNote(culture);
     const path = (_a = existing == null ? void 0 : existing.path) != null ? _a : this.glossaryPathFor(culture);
     const prior = existing ? await this.app.vault.read(existing) : void 0;
-    const content = renderGlossaryPage(culture, prior);
+    const content = renderGlossaryPage(culture, this.data.cultures, prior);
     if (existing) await this.app.vault.modify(existing, content);
     else await this.app.vault.create(path, content);
     return path;
@@ -4828,6 +4946,11 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
         overrides,
         this.childSpellingMode
       );
+      const twin = this.plugin.data.cultures.find((c) => {
+        var _a;
+        return ((_a = c.parentIds) == null ? void 0 : _a.length) === 1 && c.parentIds[0] === parentCulture.id && JSON.stringify(c.soundChanges) === JSON.stringify(culture.soundChanges);
+      });
+      if (twin) new import_obsidian.Notice(`${twin.name} has the same parent and sound changes, so the two will share their words. Pick another pack or drift level to set them apart.`);
       this.close();
       new CultureCardModal(this.app, this.plugin, culture, true).open();
     }));

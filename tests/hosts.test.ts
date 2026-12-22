@@ -38,6 +38,8 @@ const ENGINE_ONLY: Record<string, string> = {
   assembleMeaning: "reached through generateBatch",
   detectMood: "reached through reverseSeedCulture",
   isRomanisedName: "reached through parseImportInput",
+  evolveWord: "used inside derivation, merging, aging and contact; exported for hosts",
+  traceWord: "used inside glossary page rendering; exported for hosts",
   oneBreath: "used inside seeding and rename",
   reshuffleElements: "PENDING: 'reshuffle the sounds' has no button in the current UI",
   refreshSamples: "used inside every mutation",

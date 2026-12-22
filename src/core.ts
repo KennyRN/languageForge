@@ -19,4 +19,4 @@ export {
 
 /** Bumped when the persisted shape of Culture / ContactEdge changes incompatibly, so a host
  *  can tell whether saved data needs migrating before handing it to the engine. */
-export const CORE_SCHEMA_VERSION = 1;
+export const CORE_SCHEMA_VERSION = 2;

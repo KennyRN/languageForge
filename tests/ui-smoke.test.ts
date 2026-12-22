@@ -82,6 +82,24 @@ test("aging still works through the shared controls", async () => {
   assert.ok(card.culture.appliedPacks.includes("seafaring"));
 });
 
+test("deriving a second daughter by the same recipe warns that the two will match", async () => {
+  const plugin = await freshPlugin();
+  const a = mk("Alder", "harsh");
+  plugin.upsertCulture(a);
+  plugin.upsertCulture(deriveCulture(a, "Firsttwin", "sister", ["germanic_hardening"]));
+  const derive = (name: string, pack: string) => {
+    plugin.commands.find((c: any) => c.id === "derive-culture").callback();
+    const modal = lastOpened();
+    Object.assign(modal, { branchParentId: a.id, childName: name, childDriftPackId: pack, childDriftPackTouched: true });
+    settingButton("Derive language")!.clickHandler!();
+  };
+  const warned = () => notices.filter(n => n.startsWith("Firsttwin has the same parent")).length;
+  derive("Other", "vowel_shift");
+  assert.equal(warned(), 0);
+  derive("Secondtwin", "germanic_hardening");
+  assert.equal(warned(), 1);
+});
+
 test("an open family tree re-renders when a language is saved, and stops after closing", async () => {
   const plugin = await freshPlugin();
   plugin.ribbons[0].callback();           // opens the tree (empty state)
