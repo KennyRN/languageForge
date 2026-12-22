@@ -46,7 +46,7 @@ There's two icons for this plugin (but it's still in pre-release so it might dro
 - **Create a culture from names you already have** — reverse-seed a language from example names.
 - **Generate names** — open the generator for an existing language.
 - **Import names into a language** — add your own names into a language.
-- **Derive a descendant language** — evolve a child language from an existing one.
+- **Derive a descendant language** — open the Child tab: age one language into a descendant, blend two or more into a new mixed language, or link two with loanwords.
 - **Age a language in place** — preview archaic vs worn-modern forms of a language.
 - **Connect two languages via contact** — model loanwords between languages.
 - **View language family tree** — open the visual tree.
@@ -57,12 +57,35 @@ There's two icons for this plugin (but it's still in pre-release so it might dro
 
 From the family tree you can grow a language into descendants, age one in place, mix dialects, and connect languages so they trade loanwords — building up a whole related family over time.
 
+The **Child** tab has three modes:
+
+- **Language aging:** one parent drifts into a new descendant.
+- **Language blending:** two or more parents fuse into one new mixed language.
+- **Language intermixing:** a donor lends loanwords to a borrower; no new language is made.
+
+**Naming traditions**
+
+A language can follow one of nine naming traditions (Old Norse, Anglo-Saxon, Roman, Greek, Gaelic, Welsh, Slavic, Puritan English, Finnic). Pick one when you create the language, or later under **Edit → Classes**. People, places and houses then come out in that tradition's shapes: two-part given names, patronymics, epithets, and place-name endings. Titles and your own custom classes keep using the plain generator.
+
+**Place types**
+
+Once a language has an ancestor or a naming tradition, the generator offers four kinds of place: settlements, kingdoms, continents, and natural features. The older kinds reach back into the family tree, so a river can keep its name from the mother tongue while the town beside it is named in the daughter.
+
 **Settings** (Settings → languageForge)
 
 - **Folder for language pages** — where saved language notes live (default `LanguageForge`).
 - **Names per batch** — how many names each generation produces.
 - **Show pronunciation hints** — toggle the say-it-like respellings under each name.
 - **Insert format** — whether names are written as a bulleted list with details or a plain comma-separated line.
+
+## Development
+
+- `npm run check` — data validators, type-check, lint and the test suite. Run it before every commit.
+- `npm test` — the tests alone. Tests marked *todo* describe what the drift engine does not do yet; they report without failing the build.
+- `npm run build` — the Obsidian plugin bundle (`main.js`).
+- `npm run build:core` — the host-neutral engine as an ES module (`dist/languageforge-core.mjs`, with type declarations), for use outside Obsidian, for example in a Tauri app.
+
+The engine (`src/engine.ts`, `src/data.ts`, exported through `src/core.ts`) has no dependency on Obsidian. `src/main.ts` is the Obsidian layer over it.
 
 ## What's under the hood (kept from the ai coder as it knows what it's talking about)
 

@@ -59,7 +59,7 @@
       "effectFamily": "softening",
       "direction": "erosion",
       "appliesTo": "descent",
-      "plainDescription": "Intervocalic consonants weaken toward fricatives and h; m goes to v, s goes to h.",
+      "plainDescription": "Intervocalic consonants weaken toward fricatives and h; m goes to v, s goes to h, then h and final vowels wear away.",
       "why": "The Celtic lenition pattern: consonants soften between vowels in distinctive ways (s>h, m>v) that give a different flavour from the Romance path.",
       "rules": [
         { "from": "t", "to": "th", "when": "intervocalic", "gloss": "t spirantises" },
@@ -68,7 +68,10 @@
         { "from": "b", "to": "v", "when": "intervocalic", "gloss": "b spirantises" },
         { "from": "m", "to": "v", "when": "intervocalic", "gloss": "nasal lenites to v (the Irish 'mh')" },
         { "from": "s", "to": "h", "when": "intervocalic", "gloss": "s lenites to h" },
-        { "from": "d", "to": "dh", "when": "intervocalic", "gloss": "d spirantises to a soft th" }
+        { "from": "d", "to": "dh", "when": "intervocalic", "gloss": "d spirantises to a soft th" },
+        { "from": "h", "to": "", "when": "intervocalic", "gloss": "the h from s>h drops between vowels, offsetting the spirantisations" },
+        { "from": "e", "to": "", "when": "final", "gloss": "final unstressed vowel apocope (the ease law)" },
+        { "from": "a", "to": "", "when": "final", "gloss": "final unstressed vowel apocope (the ease law)" }
       ]
     },
 

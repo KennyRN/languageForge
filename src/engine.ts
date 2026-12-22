@@ -88,6 +88,7 @@ export interface Culture {
   driftLevel?: DriftLevel; // intensity preset used when deriving/merging from parentIds
   driftPackIds?: string[]; // sound-change pack(s) applied when deriving/merging (lineage display)
   driftMode?: DriftMode;   // structural operation that produced this culture: family | family-contact
+  traditionId?: string;    // key into NAMING_TRADITIONS; undefined = procedural generation
 }
 
 export interface GeneratedName {
@@ -289,7 +290,13 @@ function levenshtein(a: string, b: string): number {
 
 export interface GateResult { pass: boolean; reason?: string; }
 
-export function gateName(name: string, culture: Culture, parts: { slot: Slot; element: string }[], sessionNames: Set<string>): GateResult {
+export function gateName(
+  name: string,
+  culture: Culture,
+  parts: { slot: Slot; element: string }[],
+  sessionNames: Set<string>,
+  opts: { rootCount?: number } = {},
+): GateResult {
   const lower = name.toLowerCase();
   // echo filter: same element twice, or repeated syllable at a seam
   const els = parts.map(p => p.element.toLowerCase().replace(/^-/, ""));
@@ -305,7 +312,12 @@ export function gateName(name: string, culture: Culture, parts: { slot: Slot; el
   if (NAME_BLOCKLIST.some(b => lower.includes(b))) return { pass: false, reason: "connotation collision" };
   const sylls = syllabify(lower).length;
   const [lo, hi] = culture.syllableRange;
-  const slack = parts.length === 2 && parts.every(p => p.slot === "start" || p.slot === "end") && parts[0].element.length >= 3 ? 1 : 0; // root compounds may run one longer
+  // Length slack scales with how many meaning-bearing roots the name carries. A genuine
+  // compound is EXPECTED to run longer, so each extra root buys a syllable of headroom (capped at two).
+  // The count is passed explicitly by meaning-mode assembly; without it the legacy rule
+  // applies (a stem+ending may run one longer), so sound-mode names keep their tight profile.
+  const legacySlack = parts.length === 2 && parts.every(p => p.slot === "start" || p.slot === "end") && parts[0].element.length >= 3 ? 1 : 0;
+  const slack = (opts.rootCount ?? 0) >= 2 ? Math.min(opts.rootCount! - 1, 2) : legacySlack;
   if (sylls < lo || sylls > hi + slack) return { pass: false, reason: "length outside profile" };
   if (sessionNames.has(lower)) return { pass: false, reason: "duplicate in batch" };
   for (const r of culture.registry) {
@@ -379,6 +391,7 @@ export interface SeedTraits {
   environment: string;
   packs: string[];         // thematic semantic packs; core is always applied
   seed?: string;
+  traditionId?: string;    // optional naming tradition (key into NAMING_TRADITIONS)
 }
 
 export const ENV_DEFAULT_PACK: Record<string, string> = {
@@ -415,6 +428,7 @@ export function seedCulture(traits: SeedTraits): Culture {
     summary: "",
     defaultGeneration: "mixed",
   };
+  if (traits.traditionId && NAMING_TRADITIONS[traits.traditionId]) culture.traditionId = traits.traditionId;
 
   const packs = new Set(traits.packs);
   const envPack = ENV_DEFAULT_PACK[traits.environment];
@@ -1076,8 +1090,9 @@ function assemble(
   return { name, parts };
 }
 
-function weightedRoot(rng: () => number, roots: Root[], exclude?: Root): Root {
-  let pool = roots.filter(r => r !== exclude);
+function weightedRoot(rng: () => number, roots: Root[], exclude: Root[] = []): Root {
+  let pool = roots.filter(r => !exclude.some(x => x.meaning === r.meaning));
+  if (pool.length === 0) pool = roots.slice();
   const short = pool.filter(r => syllabify(r.form).length <= 2);
   if (short.length >= 6) pool = short; // compounds want short roots
   const total = pool.reduce((t, r) => t + r.weight, 0);
@@ -1135,16 +1150,38 @@ export function assembleMeaning(
   const n = Math.min(pickRootCount(rng, culture.register), Math.max(1, pool.length));
   const picked: Root[] = [];
   for (let i = 0; i < n; i++) {
-    const r = weightedRoot(rng, pool, picked[picked.length - 1]);
+    const r = weightedRoot(rng, pool, picked);
     picked.push(r);
   }
 
-  let body = picked[0].form.toLowerCase();
-  const parts: { slot: Slot; element: string }[] = [{ slot: "start", element: picked[0].form }];
+  // Dithematic clipping: when two or more roots combine, each contributes a clipped stem
+  // (its leading syllables), not its whole form — the way real compound names work
+  // (Thor+bjorn -> Thorbjorn). Single-root names keep their full form. The gloss still
+  // lists every root's meaning, and `roots` keeps the unclipped forms as etymology of record.
+  const compound = picked.length >= 2;
+  const clipStem = (form: string, maxSyl: number): string => {
+    const syls = syllabify(form.toLowerCase());
+    return syls.slice(0, maxSyl).join("") || form.toLowerCase();
+  };
+  const headStem = compound ? clipStem(picked[0].form, 2) : picked[0].form.toLowerCase();
+  let body = headStem;
+  const parts: { slot: Slot; element: string }[] = [
+    { slot: "start", element: compound ? cap(headStem) : picked[0].form },
+  ];
   for (let i = 1; i < picked.length; i++) {
-    const next = picked[i].form.toLowerCase();
-    body = joinForms(rng, body, next);
-    parts.push({ slot: i === picked.length - 1 && !opts.ends?.length ? "end" : "middle", element: picked[i].form });
+    const isLast = i === picked.length - 1;
+    // Non-head roots clip to one syllable: head (up to 2) + stem + ending keeps a two-root
+    // name at about four syllables. (The Aug 2026 draft let the final root keep two, which
+    // measured out at 5-6 syllable names once the gate stopped rejecting them.)
+    let stem = clipStem(picked[i].form, 1);
+    // Haplology at the seam: if the body already ends with what the stem opens with,
+    // collapse the overlap (Engla+land -> England, not Englaland).
+    for (let k = Math.min(3, stem.length - 1); k >= 2; k--) {
+      if (body.slice(-k) === stem.slice(0, k)) { stem = stem.slice(k); break; }
+    }
+    if (!stem) stem = clipStem(picked[i].form, 1);
+    body = joinForms(rng, body, stem);
+    parts.push({ slot: isLast && !opts.ends?.length ? "end" : "middle", element: stem });
   }
 
   const endPool = opts.ends?.length ? opts.ends : culture.elements.end;
@@ -1232,7 +1269,7 @@ export function generateBatch(
         ends,
         lengthLean: cls?.lengthLean,
       });
-      const gate = gateName(built.name, culture, built.parts, session);
+      const gate = gateName(built.name, culture, built.parts, session, { rootCount: built.roots.length });
       if (!gate.pass) continue;
       session.add(built.name.toLowerCase());
       out.push({
@@ -1376,6 +1413,7 @@ export function reverseSeedCulture(
     summary: "",
     defaultGeneration: "mixed",
   };
+  if (traits.traditionId && NAMING_TRADITIONS[traits.traditionId]) culture.traditionId = traits.traditionId;
   const semanticPacks = new Set(traits.packs ?? []);
   const envPack = ENV_DEFAULT_PACK[env];
   if (envPack) semanticPacks.add(envPack);
@@ -1738,6 +1776,7 @@ export function deriveCulture(
     driftPackIds,
     driftMode: "family",
   };
+  if (parent.traditionId) culture.traditionId = parent.traditionId;
 
   if (overrides.packs?.length) {
     applySemanticPacks(culture, [...new Set([...culture.appliedPacks, ...overrides.packs])]);
@@ -1855,6 +1894,8 @@ export function mergeCultures(
     driftPackIds,
     driftMode: "family-contact",
   };
+  const inheritedTradition = parents.find(p => p.traditionId)?.traditionId;
+  if (inheritedTradition) culture.traditionId = inheritedTradition;
 
   const intensity = DRIFT_PRESETS[driftLevel] * 0.5;
   culture.elements = driftElementSet(rng, culture.elements, packs, intensity);
@@ -2116,6 +2157,11 @@ function renderManagedInner(culture: Culture, allCultures: Culture[]): string {
   lines.push("");
   if (culture.fromNames?.length) {
     lines.push(`Seeded from your own names: ${culture.fromNames.join(", ")}.`);
+    lines.push("");
+  }
+  const tradition = culture.traditionId ? NAMING_TRADITIONS[culture.traditionId] : undefined;
+  if (tradition) {
+    lines.push(`Naming tradition: ${tradition.label}.`);
     lines.push("");
   }
 
