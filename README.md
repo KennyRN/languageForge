@@ -47,6 +47,7 @@ There's two icons for this plugin (but it's still in pre-release so it might dro
 - **Generate names** — open the generator for an existing language.
 - **Import names into a language** — add your own names into a language.
 - **Derive a descendant language** — open the Child tab: age one language into a descendant, blend two or more into a new mixed language, or link two with loanwords.
+- **Give a language an ancestor** — work backwards from a language you already have to an older one it could have come from.
 - **Age a language in place** — preview archaic vs worn-modern forms of a language, and keep the result as a later stage if you like it.
 - **Connect two languages via contact** — model loanwords between languages.
 - **View language family tree** — open the visual tree.
@@ -74,6 +75,10 @@ The **History** tab builds a whole family in one go. Pick a proto-language, say 
 Your world has a current year and named ages (Ancient, Old, Middle and Modern to begin with), which you can set on the History tab or in the settings. Years before zero are negative. Between two dated languages, the years decide how far the words drift. Dates are optional: use **Dates** on the Edit tab to add them to a language you already have.
 
 A **branch** splits off and leaves its parent alone. A **later stage** is the same language some centuries on, so the earlier one stops being spoken. Once any language has dates, the family tree becomes a timeline, with dead languages dimmed.
+
+**Ancestors for languages you already have**
+
+**Add ancestor** on the Edit tab works backwards. It looks at a language's own words, finds sound changes they could have been through, and undoes them, so *krodko* might turn out to come from an older *krodkoi*. Your language keeps every word it has. A sound-change pack that its words rule out is reported rather than forced, and the few words that don't fit are marked irregular. You can then branch sister languages off the ancestor. Deleting the ancestor leaves your language as it was before.
 
 **Naming traditions**
 

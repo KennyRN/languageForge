@@ -3,7 +3,7 @@
 
 import {
   Culture, DRIFT_PACKS, DriftAmount, LanguageStatus, SpellingMode, World, WorldAge,
-  ageAt, deriveCulture, forecastDrift, mintLanguageName, rngFrom, shortHash,
+  ageAt, deriveAncestor, deriveCulture, forecastDrift, mintLanguageName, rngFrom, shortHash,
 } from "./engine";
 
 export type ChangeRate = "conservative" | "normal" | "fast";
@@ -92,27 +92,92 @@ export function suggestStageName(parent: Culture, world: World, taken: string[],
   return options.find(n => !used.has(n.toLowerCase())) ?? mintLanguageName(parent, taken);
 }
 
-/** A language and everything that comes from it. */
+/** A language and everything that comes from it. An ancestor worked out backwards does not
+ *  own the language it was worked out from, so that one is not included. */
 export function withDescendants(cultures: Culture[], id: string): Culture[] {
+  const byId = new Map(cultures.map(c => [c.id, c]));
   const ids = new Set([id]);
+  const owned = (c: Culture) => c.parentIds?.some(p => ids.has(p) && byId.get(p)?.reconstructedFrom !== c.id);
   for (let size = 0; size !== ids.size;) {
     size = ids.size;
-    for (const c of cultures) if (c.parentIds?.some(p => ids.has(p))) ids.add(c.id);
+    for (const c of cultures) if (owned(c)) ids.add(c.id);
   }
   return cultures.filter(c => ids.has(c.id));
 }
 
+/** Recount generations below a language whose place in the tree has moved. */
+function recountBelow(cultures: Culture[], top: Culture): void {
+  const kids = cultures.filter(c => c.parentIds?.includes(top.id));
+  for (const kid of kids) {
+    const parents = cultures.filter(c => kid.parentIds!.includes(c.id));
+    kid.generation = Math.max(...parents.map(p => p.generation ?? 0)) + 1;
+    recountBelow(cultures, kid);
+  }
+}
+
 /** Remove a language and its descendants. A language that had turned into a removed stage
- *  goes back to being in use. */
+ *  goes back to being in use, and one that loses its reconstructed ancestor goes back to
+ *  having none. */
 export function removeLanguage(cultures: Culture[], id: string): Culture[] {
   const gone = withDescendants(cultures, id);
   const kept = cultures.filter(c => !gone.includes(c));
   for (const c of kept) {
-    if (!gone.some(g => g.relation === "stage" && g.parentIds?.[0] === c.id)) continue;
-    delete c.status;
-    if (c.period) c.period = { from: c.period.from };
+    if (gone.some(g => g.relation === "stage" && g.parentIds?.[0] === c.id)) {
+      delete c.status;
+      if (c.period) c.period = { from: c.period.from };
+    }
+    if (gone.some(g => g.reconstructedFrom === c.id && c.parentIds?.includes(g.id))) {
+      for (const key of ["parentIds", "relation", "driftMode", "driftLevel", "driftPackIds", "driftWaves", "driftProgress", "soundChanges", "wear"] as const) delete c[key];
+      c.roots = c.roots.map(r => { const own = { ...r }; delete own.etyma; delete own.irregular; return own; });
+      delete c.generation;
+      recountBelow(kept, c);
+    }
   }
   return kept;
+}
+
+export interface AncestorRequest {
+  name: string;
+  relation: "stage" | "branch";
+  /** The year the ancestor's words date from; needed when the language itself is dated. */
+  from?: number;
+  rate?: ChangeRate;
+  drift?: DriftAmount;
+  packId: string;
+}
+
+/** How far back an ancestor lies: from the years when the language is dated. */
+export function driftBefore(child: Culture, d: Pick<AncestorRequest, "from" | "rate" | "drift">): DriftAmount {
+  return child.period && d.from !== undefined ? wavesForSpan(child.period.from - d.from, d.rate) : d.drift ?? "sister";
+}
+
+/** Why a language cannot be given an ancestor from this year, or null if it can. */
+export function checkAncestor(child: Culture, from?: number): string | null {
+  if (child.parentIds?.length) return `${child.name} already has an ancestor.`;
+  if (child.period && (from === undefined || from >= child.period.from)) return `The ancestor has to begin before ${child.name} does, in ${child.period.from}.`;
+  return null;
+}
+
+/** Give a language an ancestor. Returns the whole list with the ancestor added; the language
+ *  keeps its id and every word. */
+export function addAncestor(cultures: Culture[], child: Culture, d: AncestorRequest): { ancestor: Culture; cultures: Culture[] } {
+  const made = deriveAncestor(child, d.name, driftBefore(child, d), d.packId, d.relation);
+  if (child.period && d.from !== undefined) made.ancestor.period = { from: d.from, to: child.period.from };
+  const next = cultures.map(c => c.id === child.id ? made.child : c);
+  next.push(made.ancestor);
+  recountBelow(next, made.child);
+  return { ancestor: made.ancestor, cultures: next };
+}
+
+export function suggestAncestorName(child: Culture, relation: "stage" | "branch", world: World, taken: string[], from?: number): string {
+  const labels = [...world.ages.map(a => a.label), "Old", "Middle", "Modern", "Late", "Early"];
+  const prefix = labels.find(l => child.name.startsWith(`${l} `));
+  const base = child.name.slice(prefix ? prefix.length + 1 : 0).replace(/^Proto-/, "");
+  const used = new Set(taken.map(n => n.toLowerCase()));
+  const age = from === undefined ? "" : ageAt(world, from);
+  const options = relation === "branch" ? [`Proto-${base}`, `Pre-${base}`]
+    : [age, "Old", "Early"].filter(l => l && l !== prefix).map(l => `${l} ${base}`);
+  return options.find(n => !used.has(n.toLowerCase())) ?? mintLanguageName(child, taken);
 }
 
 export interface DatedDerivation {

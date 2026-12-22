@@ -47,8 +47,8 @@ The language-history roadmap (regular sound change, deeper drift packs, time and
 proto-lexicon, etymologies, dated contact) is Phases 0 to 6. Phase 0 wired the dead
 UI and added the core build and the test suite. Phase 1 made sound change
 regular. Phase 2 rebuilt the drift packs as waves. Phase 3 (this state) added years, stages and the history builder. `tests/drift-budget.test.ts`
-holds the acceptance tests for both. `tests/history.test.ts` covers Phase 3. Next: giving an
-existing language an ancestor (its own step), then Phase 4 (proto-lexicon).
+holds the acceptance tests for both. `tests/history.test.ts` covers Phase 3. Ancestors for
+existing languages followed as their own step (`tests/ancestor.test.ts`). Next: Phase 4 (proto-lexicon).
 
 ## Current status (read before assuming a spec is implemented)
 - **UI wiring, as of Phase 0 (December 2026).** Earlier notes in this file claimed traditions
@@ -104,6 +104,17 @@ existing language an ancestor (its own step), then Phase 4 (proto-lexicon).
     editing one language leaves the others' words exactly as they were.
   - `layoutTimeline` draws the family tree with years on the vertical axis once anything has
     dates. Changing dates never changes existing words.
+- **Ancestors, worked out backwards.** `deriveAncestor` (engine) and `addAncestor` (history).
+  - `undoRule` proposes older forms and keeps one only if the rule run forwards gives the
+    later form back exactly, and it is no harder to say (`awkwardness`). A rule that more than
+    `MAX_CONTRADICTED` of the words argue against is left out of the history.
+  - The existing language keeps its id, words, elements and classes. It gains `parentIds`,
+    `soundChanges` and etyma; misfits get `Root.irregular`. Borrowed roots are left out.
+  - `Culture.reconstructedFrom` marks the ancestor. Deleting it must never delete the
+    language it came from (`withDescendants`), and puts that language back as it was.
+- **Testing against real Obsidian.** The Linux build runs headless under `xvfb-run` with
+  `--remote-debugging-port`, and Playwright can drive it with `connectOverCDP`. It catches
+  what `tests/stubs/obsidian.ts` cannot; when it does, make the stub as strict.
 - **Known limits, deliberately left for later phases:** the erosion packs do run dry on some
   vocabularies after three to five full-strength uses, and Germanic hardening after two on
   soft ones (the forecast shows it); long erosion
@@ -165,9 +176,8 @@ existing language an ancestor (its own step), then Phase 4 (proto-lexicon).
   feature)/house — every batch produced full, well-formed output (patronymic/clan/theophoric/
   occupational particles all rendering correctly); the title category's plain-assemble path
   was confirmed working independently.
-- Not yet manually smoke-tested inside Obsidian itself (would require driving the user's
-  real desktop install via Electron automation with no dedicated test vault — flagged rather
-  than attempted unprompted). `npx tsc --noEmit` and the esbuild bundle both succeed.
+- Smoke-tested in Obsidian 1.15.1 (Linux, throwaway vault, December 2026), desktop and
+  emulated phone. Not yet tried on a real iPhone or in an existing vault.
 
 ## Build
 - npm install

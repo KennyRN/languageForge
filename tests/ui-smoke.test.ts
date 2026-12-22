@@ -253,3 +253,23 @@ test("an aged preview can be kept as a stage, and a language can be deleted", as
   assert.deepEqual(plugin.data.cultures.map((c: Culture) => c.name), ["Alder"]);
   assert.equal(a.status, undefined);
 });
+
+test("a language can be given an ancestor from the Edit tab", async () => {
+  const plugin = await freshPlugin();
+  const a = mk("Alder", "harsh");
+  plugin.upsertCulture(a);
+  const words = a.roots.map(r => r.form);
+  plugin.commands.find((c: any) => c.id === "edit-languages").callback();
+  await tick(); await tick();
+  (lastOpened().contentEl as FakeEl).button("Add ancestor")!.onclick!();
+  const modal = lastOpened();
+  assert.ok((modal.contentEl as FakeEl).all().some(e => /% of its words were different then/.test(e.text)), "no preview");
+  settingNamed("What happened since")!.controls[0].changeHandler!("germanic_hardening");
+  assert.ok((modal.contentEl as FakeEl).all().some(e => /rule this one out/.test(e.text)));
+  await settingButton("Add ancestor")!.clickHandler!();
+  assert.equal(plugin.data.cultures.length, 1, "a ruled-out pack was forced through");
+  settingNamed("What happened since")!.controls[0].changeHandler!("syllable_erosion");
+  await settingButton("Add ancestor")!.clickHandler!();
+  assert.deepEqual(plugin.data.cultures.map((c: Culture) => [c.name, c.generation]), [["Alder", 1], ["Proto-Alder", 0]]);
+  assert.deepEqual(plugin.data.cultures[0].roots.map((r: any) => r.form), words);
+});

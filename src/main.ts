@@ -16,12 +16,12 @@ import {
   regenerateClassEndings, removeClass, renameCulture, renderGlossaryPage, renderLanguagePage,
   resolveClassEndings, resolvePlaceSourceCulture, reverseSeedCulture,
   seedCulture, visibleClasses, placeholderName,
-  DriftAmount, LanguageStatus, World, mintLanguageName, periodText,
+  DriftAmount, LanguageStatus, reconstruct, suggestAncestorPack, World, mintLanguageName, periodText,
 } from "./engine";
 import {
-  ChangeRate, DatedDerivation, HistoryNode, HistoryPlan, buildHistory, checkDates, checkPlan, checkStage, checkWorld, closeForStage,
-  defaultWorld, deriveInTime, driftFor, formatAges, parseAges, parseYear, proposeHistory, removeFromPlan,
-  removeLanguage, suggestStageName, withDescendants,
+  ChangeRate, DatedDerivation, HistoryNode, HistoryPlan, addAncestor, buildHistory, checkAncestor, checkDates, checkPlan, checkStage, checkWorld, closeForStage,
+  defaultWorld, deriveInTime, driftBefore, driftFor, formatAges, parseAges, parseYear, proposeHistory, removeFromPlan,
+  removeLanguage, suggestAncestorName, suggestStageName, withDescendants,
 } from "./history";
 import { SEMANTIC_PACKS } from "./data";
 import { renderFamilyTreeView } from "./familyTreeView";
@@ -127,6 +127,18 @@ export default class LanguageForgePlugin extends Plugin {
       callback: () => {
         if (this.data.cultures.length === 0) { new Notice("No cultures yet — create one first."); return; }
         new PickCultureModal(this.app, this, (c) => new AgeCultureModal(this.app, this, c).open(), "Age this").open();
+      },
+    });
+
+    this.addCommand({
+      id: "add-ancestor",
+      name: "Give a language an ancestor",
+      callback: () => {
+        const roots = this.data.cultures.filter(c => !c.parentIds?.length);
+        if (roots.length === 0) { new Notice("No cultures yet — create one first."); return; }
+        new PickCultureModal(this.app, this, c => new AncestorModal(this.app, this, c, () => {
+          new FamilyTreeModal(this.app, this).open();
+        }).open(), "Choose", roots).open();
       },
     });
 
@@ -361,6 +373,15 @@ export default class LanguageForgePlugin extends Plugin {
     this.upsertCulture(culture);
     await this.persist();
     if (earlier && this.hasCulturePage(earlier)) await this.writeCultureNote(earlier);
+  }
+
+  /** Save a language's new ancestor. The language's own words do not change. */
+  async acceptAncestor(cultures: Culture[], childId: string): Promise<void> {
+    this.data.cultures = cultures;
+    this.notifyDataChanged();
+    await this.persist();
+    const child = cultures.find(c => c.id === childId);
+    if (child && this.hasCulturePage(child)) await this.writeCultureNote(child);
   }
 
   /** Remove a language and its descendants. Notes in the vault are left alone. */
@@ -1417,6 +1438,10 @@ class CreateLanguageModal extends Modal {
 
       const datesBtn = row.createEl("button", { text: "Dates" });
       datesBtn.onclick = () => new DatesModal(this.app, this.plugin, c, () => this.render()).open();
+      if (!c.parentIds?.length) {
+        const ancestorBtn = row.createEl("button", { text: "Add ancestor" });
+        ancestorBtn.onclick = () => new AncestorModal(this.app, this.plugin, c, () => this.render()).open();
+      }
       const deleteBtn = row.createEl("button", { text: "Delete" });
       deleteBtn.onclick = () => new DeleteLanguageModal(this.app, this.plugin, c, () => this.render()).open();
 
@@ -1611,6 +1636,130 @@ function mountWorldSettings(parent: HTMLElement, plugin: LanguageForgePlugin, on
     .addText(t => { t.setValue(draft.ages).onChange(v => { draft.ages = v; }); onCommit(t.inputEl); });
 }
 
+/** Work out an older form of a language that already exists. */
+class AncestorModal extends Modal {
+  plugin: LanguageForgePlugin;
+  culture: Culture;
+  onDone: () => void;
+  name = "";
+  relation: "branch" | "stage" = "branch";
+  from: string;
+  rate: ChangeRate = "normal";
+  drift: DriftLevel = "sister";
+  packId: string;
+  private packTouched = false;
+  private preview: HTMLElement | null = null;
+
+  constructor(app: App, plugin: LanguageForgePlugin, culture: Culture, onDone: () => void) {
+    super(app);
+    this.plugin = plugin;
+    this.culture = culture;
+    this.onDone = onDone;
+    this.from = culture.period ? String(culture.period.from - 1000) : "";
+    this.packId = suggestAncestorPack(culture, this.amount());
+  }
+
+  private year(): number | undefined { return this.culture.period ? parseYear(this.from) ?? undefined : undefined; }
+  private amount(): DriftAmount { return driftBefore(this.culture, { from: this.year(), rate: this.rate, drift: this.drift }); }
+
+  onOpen() {
+    elevateStackedModal(this);
+    this.contentEl.addClass("languageforge-modal");
+    this.render();
+  }
+
+  render() {
+    const { contentEl, culture } = this;
+    contentEl.empty();
+    contentEl.createEl("h2", { text: `An ancestor for ${culture.name}` });
+    contentEl.createEl("p", {
+      text: `Works backwards from ${culture.name}'s own words to an older language they could have come from. ${culture.name} keeps every word it has. Afterwards you can branch sister languages off the ancestor.`,
+      cls: "lf-hint",
+    });
+    new Setting(contentEl).setName("Ancestor's name").setDesc("Optional. Leave blank for one based on this language's name.")
+      .addText(t => t.setPlaceholder("Blank for automatic").setValue(this.name).onChange(v => (this.name = v)));
+    new Setting(contentEl).setName(`How ${culture.name} came from it`).addDropdown(d => {
+      d.addOption("branch", "It branched off");
+      d.addOption("stage", "It is a later stage of the same language");
+      d.setValue(this.relation).onChange(v => (this.relation = v as "branch" | "stage"));
+    });
+    // A different distance may suit a different pack, until the user has picked one.
+    const moved = () => {
+      if (!this.packTouched) this.packId = suggestAncestorPack(culture, this.amount());
+      this.render();
+    };
+    if (culture.period) {
+      new Setting(contentEl).setName("Ancestor spoken from")
+        .setDesc(`${culture.name} begins in ${culture.period.from}. The years between set how different the ancestor is.`)
+        .addText(t => {
+          t.setValue(this.from).onChange(v => { this.from = v; });
+          t.inputEl.addEventListener("change", moved);
+        });
+      new Setting(contentEl).setName("Pace of change").addDropdown(d => {
+        for (const r of RATES) d.addOption(r.value, r.label);
+        d.setValue(this.rate).onChange(v => { this.rate = v as ChangeRate; moved(); });
+      });
+    } else {
+      new Setting(contentEl).setName("Distance")
+        .setDesc("How different the ancestor is. Give this language dates first to set it in years.")
+        .addDropdown(d => {
+          for (const lvl of DRIFT_LEVELS) d.addOption(lvl.value, lvl.label);
+          d.setValue(this.drift).onChange(v => { this.drift = v as DriftLevel; moved(); });
+        });
+    }
+    new Setting(contentEl).setName("What happened since")
+      .setDesc("The sound changes that turned the ancestor's words into today's.")
+      .addDropdown(d => {
+        for (const id of descentPackIds()) d.addOption(id, DRIFT_PACK_LABELS[id] ?? id);
+        d.setValue(this.packId).onChange(v => { this.packId = v; this.packTouched = true; this.renderPreview(); });
+      });
+    this.preview = contentEl.createDiv();
+    this.renderPreview();
+    const buttons = new Setting(contentEl);
+    buttons.addButton(b => b.setButtonText("Cancel").onClick(() => this.close()));
+    buttons.addButton(b => b.setButtonText("Add ancestor").setCta().onClick(() => this.save()));
+  }
+
+  private renderPreview() {
+    if (!this.preview) return;
+    this.preview.empty();
+    const problem = checkAncestor(this.culture, this.year());
+    if (problem) { this.preview.createEl("p", { text: problem, cls: "lf-hint lf-problem" }); return; }
+    const past = reconstruct(this.culture, this.packId, this.amount());
+    if (past.share === 0) {
+      this.preview.createEl("p", {
+        text: `${this.culture.name}'s words rule this one out: they still have the sounds it would have changed. Pick another, or go further back.`,
+        cls: "lf-hint lf-problem",
+      });
+      return;
+    }
+    const misfits = past.misfits ? ` ${past.misfits} of ${past.words.length} words don't fit and will be marked irregular.` : "";
+    this.preview.createEl("p", { text: `About ${Math.round(past.share * 100)}% of its words were different then.${misfits}`, cls: "lf-hint" });
+    const list = this.preview.createDiv({ cls: "lf-ancestor-words" });
+    for (const { root, form } of past.words.filter(w => w.form !== w.root.form.toLowerCase()).slice(0, 8)) {
+      list.createDiv({ text: `*${form} > ${root.form.toLowerCase()} "${root.meaning}"` });
+    }
+  }
+
+  async save() {
+    const { culture, plugin } = this;
+    const from = this.year();
+    const problem = checkAncestor(culture, from);
+    if (problem) { new Notice(problem); return; }
+    if (reconstruct(culture, this.packId, this.amount()).share === 0) { new Notice(`${culture.name}'s words rule that sound-change pack out. Pick another.`); return; }
+    const taken = plugin.data.cultures.map(c => c.name);
+    const name = this.name.trim() || suggestAncestorName(culture, this.relation, plugin.data.world, taken, from);
+    if (taken.some(n => n.toLowerCase() === name.toLowerCase())) { new Notice("A culture with that name already exists."); return; }
+    const made = addAncestor(plugin.data.cultures, culture, { name, relation: this.relation, from, rate: this.rate, drift: this.drift, packId: this.packId });
+    await plugin.acceptAncestor(made.cultures, culture.id);
+    this.close();
+    new Notice(`${name} is now the ancestor of ${culture.name}.`);
+    this.onDone();
+  }
+
+  onClose() { this.contentEl.empty(); }
+}
+
 /** When a language was spoken, and whether it still is. Never changes its words. */
 class DatesModal extends Modal {
   plugin: LanguageForgePlugin;
@@ -1694,6 +1843,8 @@ class DeleteLanguageModal extends Modal {
     contentEl.addClass("languageforge-modal");
     contentEl.createEl("h2", { text: `Delete ${this.culture.name}?` });
     const others = withDescendants(this.plugin.data.cultures, this.culture.id).filter(c => c.id !== this.culture.id);
+    const survivor = this.plugin.data.cultures.find(c => c.id === this.culture.reconstructedFrom && c.parentIds?.includes(this.culture.id));
+    if (survivor) contentEl.createEl("p", { text: `${survivor.name} stays, with all its words. It only loses this ancestor.` });
     contentEl.createEl("p", {
       text: (others.length ? `Everything that comes from it goes too: ${others.map(c => c.name).join(", ")}. ` : "")
         + "This cannot be undone. Language pages already in your vault are left where they are.",
@@ -2811,14 +2962,17 @@ class PickCultureModal extends Modal {
   plugin: LanguageForgePlugin;
   onPick: (c: Culture) => void | Promise<void>;
   buttonText: string;
+  cultures: Culture[];
 
   constructor(
     app: App,
     plugin: LanguageForgePlugin,
     onPick: (c: Culture) => void | Promise<void>,
     buttonText = "Save card",
+    cultures = plugin.data.cultures,
   ) {
     super(app);
+    this.cultures = cultures;
     this.plugin = plugin;
     this.onPick = onPick;
     this.buttonText = buttonText;
@@ -2828,7 +2982,7 @@ class PickCultureModal extends Modal {
     const { contentEl } = this;
     contentEl.addClass("languageforge-modal");
     contentEl.createEl("h2", { text: "Which culture?" });
-    for (const c of this.plugin.data.cultures) {
+    for (const c of this.cultures) {
       new Setting(contentEl).setName(c.name).setDesc(c.summary)
         .addButton(b => b.setButtonText(this.buttonText).onClick(() => {
           this.close();

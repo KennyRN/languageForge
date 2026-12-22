@@ -45,6 +45,7 @@ const ENGINE_ONLY: Record<string, string> = {
   refreshSamples: "used inside every mutation",
   ageAt: "used inside periodText and stage naming",
   deriveCulture: "reached through deriveInTime",
+  deriveAncestor: "reached through addAncestor",
   wavesForSpan: "reached through driftFor",
   cultureNote: "deprecated alias of renderLanguagePage",
 };

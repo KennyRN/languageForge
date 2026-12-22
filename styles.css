@@ -588,6 +588,13 @@
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-s);
 }
+.languageforge-modal .lf-ancestor-words {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 2px 16px;
+  margin-bottom: 12px;
+  font-size: var(--font-ui-small);
+}
 .languageforge-modal .lf-problem {
   color: var(--text-error);
 }

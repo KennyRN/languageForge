@@ -112,6 +112,7 @@ export interface Culture {
   period?: Period;         // undefined = undated
   status?: LanguageStatus; // undefined = living
   relation?: LineageRelation; // how it came from its parent(s); undefined for roots
+  reconstructedFrom?: string; // id of the daughter this ancestor was worked out from, backwards
   driftWaves?: number;     // the amount of drift applied, in waves, when it was set by years
   traditionId?: string;    // key into NAMING_TRADITIONS; undefined = procedural generation
 }
@@ -2064,6 +2065,202 @@ export function deriveCulture(
   return culture;
 }
 
+// ---- working backwards. A rule is undone by trying the forms it could have come from and
+// keeping one only if the rule, run forwards, gives the later form back exactly.
+
+/** Every concrete before-and-after a rule stands for, e.g. T > D gives p>b, t>d, k>g, c>g. */
+function spellOutRule(rule: SoundChange, inventory: string[]): { from: string[]; to: string[] }[] {
+  const tokens = toSounds(rule.from);
+  let combos: string[][] = [[]];
+  for (const t of tokens) {
+    const options = t === "C" || t === "C+" ? inventory.filter(isConsonantSound) : SOUND_CLASSES[t] ?? [t];
+    combos = combos.flatMap(c => [...new Set(options)].map(o => [...c, o]));
+  }
+  return combos.map(from => ({ from, to: rewriteSounds(rule, tokens, from) }));
+}
+
+/** How hard a form is to say. An older form may not be harder than the word it became. */
+function awkwardness(form: string): number {
+  const sounds = toSounds(form);
+  let n = legalOnset(form) ? 0 : 1, consonants = 0, vowels = 0;
+  sounds.forEach((s, i) => {
+    consonants = isConsonantSound(s) ? consonants + 1 : 0;
+    vowels = isVowelSound(s) ? vowels + 1 : 0;
+    if (consonants > 2 || vowels > 2) n++;
+    if (s === sounds[i - 1] && (isVowelSound(s) || !isVowelSound(sounds[i - 2]) || !isVowelSound(sounds[i + 1]))) n++;
+    if (s.length === 2 && sounds[i - 1]?.length === 2) n++;
+  });
+  // a word-final cluster has to fall away from a ringing sound: -rk is fine, -kd is not
+  if (consonants >= 2 && !/^[lrmns]$/.test(sounds[sounds.length - 2])) n++;
+  return n;
+}
+
+type SpelledRule = { rule: SoundChange; pairs: { from: string[]; to: string[] }[]; key: string };
+
+/** A form that a rule turns into `word`, or null if the rule could never have left `word`.
+ *  A merger leaves no trace of which words had which sound, so where both are possible the
+ *  older sound is given back at `rate`. */
+function undoRule(word: string, { rule, pairs }: SpelledRule, edges: WordEdges, stress: Stress, rate: number, rng: () => number): string | null {
+  const limit = awkwardness(word);
+  const gives = (form: string) => evolveForm(form, [rule], edges, stress) === word;
+  let now = toSounds(word);
+  let fits = gives(word);
+  for (let i = 0; i <= now.length; i++) {
+    if (fits && rng() >= rate) continue;
+    // Try the possible sources in random order and take the first that works.
+    const sources = pairs.filter(p => p.to.every((s, k) => now[i + k] === s));
+    let next: string[] | undefined;
+    while (!next && sources.length) {
+      const [p] = sources.splice(Math.floor(rng() * sources.length), 1);
+      const older = [...now.slice(0, i), ...p.from, ...now.slice(i + p.to.length)], form = older.join("");
+      if (toSounds(form).length === older.length && awkwardness(form) <= limit && gives(form) && repairWord(form, edges) === form) next = older;
+    }
+    if (!next) continue;
+    const grew = next.length > now.length;
+    now = next; fits = true;
+    if (grew) break; // give back at most one lost sound per rule, or words balloon
+  }
+  return fits ? now.join("") : null;
+}
+
+/** Share of a language's words that may contradict its reconstructed history. They are
+ *  flagged irregular, exactly as words that resisted a change going forwards are. */
+const MAX_CONTRADICTED = 0.05;
+
+export interface Reconstruction {
+  changes: SoundChange[];
+  /** The older form of each of the language's own words, borrowed ones left out. */
+  words: { root: Root; form: string }[];
+  /** Share of words that were different then. */
+  share: number;
+  /** Words these changes cannot account for; they become flagged irregulars. */
+  misfits: number;
+  /** Rules of the pack looked at, for `driftProgress`. */
+  reach: number;
+  undo: (form: string, slot: Slot) => string;
+}
+
+/** Work out which of `rules` this language could have been through and what its words were
+ *  before them. A rule the vocabulary contradicts (k > h, when words are full of k) cannot
+ *  have happened, so it is left out. */
+function undoChanges(roots: Root[], stress: Stress, rules: SoundChange[], rate: number, recipe: string): Reconstruction {
+  const forms = roots.map(r => r.form.toLowerCase());
+  const inventory = [...new Set(forms.flatMap(toSounds))];
+  const chosen: SpelledRule[] = [];
+  const contradicted = new Set<number>();
+  let words = forms;
+  for (let k = rules.length - 1; k >= 0; k--) {
+    const law: SpelledRule = { rule: rules[k], pairs: spellOutRule(rules[k], inventory), key: `${recipe}::undo::${k}` };
+    const before = words;
+    const undone = before.map((w, i) => undoRule(w, law, WHOLE_WORD, stress, rate, rngFrom(`${law.key}::${roots[i].meaning}::${w}`)));
+    const newly = undone.flatMap((w, i) => w === null && !contradicted.has(i) ? [i] : []);
+    if ((contradicted.size + newly.length) / Math.max(1, forms.length) > MAX_CONTRADICTED) continue;
+    if (undone.every((w, i) => w === null || w === before[i])) continue;
+    newly.forEach(i => contradicted.add(i));
+    words = undone.map((w, i) => w ?? before[i]);
+    chosen.unshift(law);
+  }
+  return {
+    changes: chosen.map(c => ({ ...c.rule })),
+    words: roots.map((root, i) => ({ root, form: words[i] })),
+    share: shareChanged(forms, words),
+    misfits: words.filter((w, i) => evolveForm(w, chosen.map(c => c.rule), WHOLE_WORD, stress) !== forms[i]).length,
+    reach: rules.length,
+    undo: (form, slot) => {
+      const dash = form.startsWith("-") ? "-" : "", core = form.slice(dash.length);
+      let w = core.toLowerCase();
+      for (const law of [...chosen].reverse()) w = undoRule(w, law, SLOT_EDGES[slot], stress, rate, rngFrom(`${law.key}::${slot}::${w}`)) ?? w;
+      return dash + (/^[A-Z]/.test(core) ? cap(w) : w);
+    },
+  };
+}
+
+/** The best history of about `drift` that one pack can give a language, worked out backwards.
+ *  A share of 0 means its words rule that pack out. */
+export function reconstruct(culture: Culture, packId: string, drift: DriftAmount): Reconstruction {
+  const waves = wavesOf(drift), pack = DRIFT_PACKS[packId].waves;
+  const rules = pack.flatMap((w, k) => w.rules.slice(0, Math.ceil(Math.min(1, Math.max(0, waves - k)) * w.rules.length)));
+  const own = culture.roots.filter(r => !r.loanOrigin); // borrowed words were never in the ancestor
+  const target = Math.min(0.85, 1 - 0.5 ** waves);
+  return [0.15, 0.3, 0.45, 0.6]
+    .map(rate => undoChanges(own, culture.stress, rules, rate, `${culture.id}::before::${packId}::${drift}`))
+    .sort((a, b) => Math.abs(a.share - target) - Math.abs(b.share - target))[0];
+}
+
+/** The pack that explains a language's past best at this distance. */
+export function suggestAncestorPack(culture: Culture, drift: DriftAmount): string {
+  const target = Math.min(0.85, 1 - 0.5 ** wavesOf(drift));
+  return Object.keys(DRIFT_PACKS).filter(id => DRIFT_PACKS[id].appliesTo === "descent")
+    .map(id => ({ id, miss: Math.abs(reconstruct(culture, id, drift).share - target) }))
+    .sort((x, y) => x.miss - y.miss)[0].id;
+}
+
+/** Give a language without parents an ancestor. Returns the ancestor and an updated copy of
+ *  the language: its words, name elements and id stay exactly as they were, and it gains the
+ *  sound changes that lead to them. */
+export function deriveAncestor(
+  child: Culture, name: string, drift: DriftAmount, packId: string, relation: "stage" | "branch" = "branch", id?: string,
+): { ancestor: Culture; child: Culture } {
+  if (child.parentIds?.length) throw new Error("deriveAncestor: this language already has a parent");
+  const past = reconstruct(child, packId, drift);
+  const seed = id ?? `${name}::before::${shortHash(child.id)}::${Date.now().toString(36)}`;
+  const undoAll = (slot: Slot) => [...new Set(child.elements[slot].map(e => past.undo(e, slot)))];
+
+  const ancestor: Culture = {
+    id: seed, name, seed,
+    mood: child.mood, register: child.register, familiarity: child.familiarity, environment: child.environment,
+    elements: { start: undoAll("start"), middle: undoAll("middle"), end: undoAll("end") },
+    middleChance: child.middleChance,
+    syllableRange: [...child.syllableRange] as [number, number],
+    stress: child.stress,
+    roots: past.words.map(({ root, form }) => {
+      const older: Root = { ...root, form: /^[A-Z]/.test(root.form) ? cap(form) : form };
+      delete older.irregular;
+      delete older.etyma;
+      return older;
+    }),
+    appliedPacks: [...child.appliedPacks],
+    registry: [],
+    summary: "",
+    defaultGeneration: child.defaultGeneration ?? "mixed",
+    generation: 0,
+    status: "dead",
+    reconstructedFrom: child.id,
+    ...(child.traditionId ? { traditionId: child.traditionId } : {}),
+    ...(child.gendered !== undefined ? { gendered: child.gendered } : {}),
+  };
+  if (child.classes?.length) {
+    ancestor.classes = evolveClasses(child.classes, [], child.stress)
+      .map(c => c.endings ? { ...c, endings: [...new Set(c.endings.map(e => past.undo(e, "end")))] } : c);
+  } else seedGenderClasses(ancestor);
+
+  // The reverse of wearDown: the more has worn away since, the longer and older it sounds.
+  const mean = (roots: Root[]) => roots.reduce((n, r) => n + syllabify(r.form).length, 0) / Math.max(1, roots.length);
+  const wear = mean(ancestor.roots) - mean(past.words.map(w => w.root));
+  for (let i = Math.floor(Math.max(0, wear) / WEAR_STEP); i > 0; i--) {
+    ancestor.syllableRange = [ancestor.syllableRange[0], ancestor.syllableRange[1] + 1];
+    ancestor.register = ancestor.register === "modern" ? "balanced" : "ancient";
+  }
+
+  const older = new Map(past.words.map((w, i) => [w.root, ancestor.roots[i].form]));
+  const updated: Culture = {
+    ...child,
+    roots: child.roots.map(r => {
+      const from = older.get(r);
+      if (from === undefined) return r;
+      const expected = evolveWord(from, past.changes, child.stress);
+      return { ...r, etyma: [{ cultureId: seed, form: from }], ...(expected === r.form ? {} : { irregular: { expected } }) };
+    }),
+    parentIds: [seed], generation: 1, relation, driftMode: "family",
+    driftLevel: levelOf(drift), driftPackIds: [packId], soundChanges: past.changes,
+    driftProgress: { [packId]: past.reach }, wear,
+    ...(typeof drift === "number" ? { driftWaves: drift } : {}),
+  };
+  refreshSamples(ancestor);
+  ancestor.summary = oneBreath(ancestor);
+  return { ancestor, child: updated };
+}
+
 /** Merge 2+ parent Cultures into a new one via language contact: phonology is pooled
  *  proportionally from every parent, shared-meaning vocabulary is blended into hybrid
  *  forms (not just inherited from one side), and a lighter drift pass runs on top to
@@ -2497,6 +2694,7 @@ function renderManagedInner(culture: Culture, allCultures: Culture[], world?: Wo
     const packLabel = culture.driftPackIds?.length ? ` via ${culture.driftPackIds.join(" + ")}` : "";
     const wiki = (c: Culture) => `[[${c.name}]]`;
     if (parents.length === 1) {
+      if (parents[0].reconstructedFrom === culture.id) lines.push(`Its ancestor was reconstructed from ${culture.name}'s own words.`, "");
       lines.push(`${culture.relation === "stage" ? "Grew out of" : "Descended from"}: ${wiki(parents[0])} (generation ${culture.generation ?? 1}, drift: ${culture.driftLevel ?? "unknown"}${packLabel})`);
     } else if (parents.length >= 2) {
       lines.push(`Merged from: ${parents.map(wiki).join(" + ")} (generation ${culture.generation ?? 1}, contact drift: ${culture.driftLevel ?? "unknown"}${packLabel})`);

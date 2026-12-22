@@ -4324,6 +4324,163 @@ function deriveCulture(parent, name, drift, driftPackIds, overrides = {}, spelli
   culture.summary = oneBreath(culture);
   return culture;
 }
+function spellOutRule(rule, inventory) {
+  var _a;
+  const tokens = toSounds(rule.from);
+  let combos = [[]];
+  for (const t of tokens) {
+    const options = t === "C" || t === "C+" ? inventory.filter(isConsonantSound) : (_a = SOUND_CLASSES[t]) != null ? _a : [t];
+    combos = combos.flatMap((c) => [...new Set(options)].map((o) => [...c, o]));
+  }
+  return combos.map((from) => ({ from, to: rewriteSounds(rule, tokens, from) }));
+}
+function awkwardness(form) {
+  const sounds = toSounds(form);
+  let n = legalOnset(form) ? 0 : 1, consonants = 0, vowels = 0;
+  sounds.forEach((s, i) => {
+    var _a;
+    consonants = isConsonantSound(s) ? consonants + 1 : 0;
+    vowels = isVowelSound(s) ? vowels + 1 : 0;
+    if (consonants > 2 || vowels > 2) n++;
+    if (s === sounds[i - 1] && (isVowelSound(s) || !isVowelSound(sounds[i - 2]) || !isVowelSound(sounds[i + 1]))) n++;
+    if (s.length === 2 && ((_a = sounds[i - 1]) == null ? void 0 : _a.length) === 2) n++;
+  });
+  if (consonants >= 2 && !/^[lrmns]$/.test(sounds[sounds.length - 2])) n++;
+  return n;
+}
+function undoRule(word, { rule, pairs }, edges, stress, rate, rng) {
+  const limit = awkwardness(word);
+  const gives = (form) => evolveForm(form, [rule], edges, stress) === word;
+  let now = toSounds(word);
+  let fits = gives(word);
+  for (let i = 0; i <= now.length; i++) {
+    if (fits && rng() >= rate) continue;
+    const sources = pairs.filter((p) => p.to.every((s, k) => now[i + k] === s));
+    let next;
+    while (!next && sources.length) {
+      const [p] = sources.splice(Math.floor(rng() * sources.length), 1);
+      const older = [...now.slice(0, i), ...p.from, ...now.slice(i + p.to.length)], form = older.join("");
+      if (toSounds(form).length === older.length && awkwardness(form) <= limit && gives(form) && repairWord(form, edges) === form) next = older;
+    }
+    if (!next) continue;
+    const grew = next.length > now.length;
+    now = next;
+    fits = true;
+    if (grew) break;
+  }
+  return fits ? now.join("") : null;
+}
+var MAX_CONTRADICTED = 0.05;
+function undoChanges(roots, stress, rules, rate, recipe) {
+  const forms = roots.map((r) => r.form.toLowerCase());
+  const inventory = [...new Set(forms.flatMap(toSounds))];
+  const chosen = [];
+  const contradicted = /* @__PURE__ */ new Set();
+  let words = forms;
+  for (let k = rules.length - 1; k >= 0; k--) {
+    const law = { rule: rules[k], pairs: spellOutRule(rules[k], inventory), key: `${recipe}::undo::${k}` };
+    const before = words;
+    const undone = before.map((w, i) => undoRule(w, law, WHOLE_WORD, stress, rate, rngFrom(`${law.key}::${roots[i].meaning}::${w}`)));
+    const newly = undone.flatMap((w, i) => w === null && !contradicted.has(i) ? [i] : []);
+    if ((contradicted.size + newly.length) / Math.max(1, forms.length) > MAX_CONTRADICTED) continue;
+    if (undone.every((w, i) => w === null || w === before[i])) continue;
+    newly.forEach((i) => contradicted.add(i));
+    words = undone.map((w, i) => w != null ? w : before[i]);
+    chosen.unshift(law);
+  }
+  return {
+    changes: chosen.map((c) => ({ ...c.rule })),
+    words: roots.map((root, i) => ({ root, form: words[i] })),
+    share: shareChanged(forms, words),
+    misfits: words.filter((w, i) => evolveForm(w, chosen.map((c) => c.rule), WHOLE_WORD, stress) !== forms[i]).length,
+    reach: rules.length,
+    undo: (form, slot) => {
+      var _a;
+      const dash = form.startsWith("-") ? "-" : "", core = form.slice(dash.length);
+      let w = core.toLowerCase();
+      for (const law of [...chosen].reverse()) w = (_a = undoRule(w, law, SLOT_EDGES[slot], stress, rate, rngFrom(`${law.key}::${slot}::${w}`))) != null ? _a : w;
+      return dash + (/^[A-Z]/.test(core) ? cap(w) : w);
+    }
+  };
+}
+function reconstruct(culture, packId, drift) {
+  const waves = wavesOf(drift), pack = DRIFT_PACKS[packId].waves;
+  const rules = pack.flatMap((w, k) => w.rules.slice(0, Math.ceil(Math.min(1, Math.max(0, waves - k)) * w.rules.length)));
+  const own = culture.roots.filter((r) => !r.loanOrigin);
+  const target = Math.min(0.85, 1 - 0.5 ** waves);
+  return [0.15, 0.3, 0.45, 0.6].map((rate) => undoChanges(own, culture.stress, rules, rate, `${culture.id}::before::${packId}::${drift}`)).sort((a, b) => Math.abs(a.share - target) - Math.abs(b.share - target))[0];
+}
+function suggestAncestorPack(culture, drift) {
+  const target = Math.min(0.85, 1 - 0.5 ** wavesOf(drift));
+  return Object.keys(DRIFT_PACKS).filter((id) => DRIFT_PACKS[id].appliesTo === "descent").map((id) => ({ id, miss: Math.abs(reconstruct(culture, id, drift).share - target) })).sort((x, y) => x.miss - y.miss)[0].id;
+}
+function deriveAncestor(child, name, drift, packId, relation = "branch", id) {
+  var _a, _b, _c;
+  if ((_a = child.parentIds) == null ? void 0 : _a.length) throw new Error("deriveAncestor: this language already has a parent");
+  const past = reconstruct(child, packId, drift);
+  const seed = id != null ? id : `${name}::before::${shortHash(child.id)}::${Date.now().toString(36)}`;
+  const undoAll = (slot) => [...new Set(child.elements[slot].map((e) => past.undo(e, slot)))];
+  const ancestor = {
+    id: seed,
+    name,
+    seed,
+    mood: child.mood,
+    register: child.register,
+    familiarity: child.familiarity,
+    environment: child.environment,
+    elements: { start: undoAll("start"), middle: undoAll("middle"), end: undoAll("end") },
+    middleChance: child.middleChance,
+    syllableRange: [...child.syllableRange],
+    stress: child.stress,
+    roots: past.words.map(({ root, form }) => {
+      const older2 = { ...root, form: /^[A-Z]/.test(root.form) ? cap(form) : form };
+      delete older2.irregular;
+      delete older2.etyma;
+      return older2;
+    }),
+    appliedPacks: [...child.appliedPacks],
+    registry: [],
+    summary: "",
+    defaultGeneration: (_b = child.defaultGeneration) != null ? _b : "mixed",
+    generation: 0,
+    status: "dead",
+    reconstructedFrom: child.id,
+    ...child.traditionId ? { traditionId: child.traditionId } : {},
+    ...child.gendered !== void 0 ? { gendered: child.gendered } : {}
+  };
+  if ((_c = child.classes) == null ? void 0 : _c.length) {
+    ancestor.classes = evolveClasses(child.classes, [], child.stress).map((c) => c.endings ? { ...c, endings: [...new Set(c.endings.map((e) => past.undo(e, "end")))] } : c);
+  } else seedGenderClasses(ancestor);
+  const mean = (roots) => roots.reduce((n, r) => n + syllabify(r.form).length, 0) / Math.max(1, roots.length);
+  const wear = mean(ancestor.roots) - mean(past.words.map((w) => w.root));
+  for (let i = Math.floor(Math.max(0, wear) / WEAR_STEP); i > 0; i--) {
+    ancestor.syllableRange = [ancestor.syllableRange[0], ancestor.syllableRange[1] + 1];
+    ancestor.register = ancestor.register === "modern" ? "balanced" : "ancient";
+  }
+  const older = new Map(past.words.map((w, i) => [w.root, ancestor.roots[i].form]));
+  const updated = {
+    ...child,
+    roots: child.roots.map((r) => {
+      const from = older.get(r);
+      if (from === void 0) return r;
+      const expected = evolveWord(from, past.changes, child.stress);
+      return { ...r, etyma: [{ cultureId: seed, form: from }], ...expected === r.form ? {} : { irregular: { expected } } };
+    }),
+    parentIds: [seed],
+    generation: 1,
+    relation,
+    driftMode: "family",
+    driftLevel: levelOf(drift),
+    driftPackIds: [packId],
+    soundChanges: past.changes,
+    driftProgress: { [packId]: past.reach },
+    wear,
+    ...typeof drift === "number" ? { driftWaves: drift } : {}
+  };
+  refreshSamples(ancestor);
+  ancestor.summary = oneBreath(ancestor);
+  return { ancestor, child: updated };
+}
 function mergeCultures(parents, name, drift, driftPackIds, overrides = {}, spellingMode = "phonetic") {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
   if (parents.length < 2) throw new Error("mergeCultures requires at least two parents");
@@ -4652,6 +4809,7 @@ function renderManagedInner(culture, allCultures, world) {
     const packLabel = ((_d = culture.driftPackIds) == null ? void 0 : _d.length) ? ` via ${culture.driftPackIds.join(" + ")}` : "";
     const wiki = (c) => `[[${c.name}]]`;
     if (parents.length === 1) {
+      if (parents[0].reconstructedFrom === culture.id) lines.push(`Its ancestor was reconstructed from ${culture.name}'s own words.`, "");
       lines.push(`${culture.relation === "stage" ? "Grew out of" : "Descended from"}: ${wiki(parents[0])} (generation ${(_e = culture.generation) != null ? _e : 1}, drift: ${(_f = culture.driftLevel) != null ? _f : "unknown"}${packLabel})`);
     } else if (parents.length >= 2) {
       lines.push(`Merged from: ${parents.map(wiki).join(" + ")} (generation ${(_g = culture.generation) != null ? _g : 1}, contact drift: ${(_h = culture.driftLevel) != null ? _h : "unknown"}${packLabel})`);
@@ -4951,26 +5109,90 @@ function suggestStageName(parent, world, taken, from) {
   return (_a = options.find((n) => !used.has(n.toLowerCase()))) != null ? _a : mintLanguageName(parent, taken);
 }
 function withDescendants(cultures, id) {
-  var _a;
+  const byId = new Map(cultures.map((c) => [c.id, c]));
   const ids = /* @__PURE__ */ new Set([id]);
+  const owned = (c) => {
+    var _a;
+    return (_a = c.parentIds) == null ? void 0 : _a.some((p) => {
+      var _a2;
+      return ids.has(p) && ((_a2 = byId.get(p)) == null ? void 0 : _a2.reconstructedFrom) !== c.id;
+    });
+  };
   for (let size = 0; size !== ids.size; ) {
     size = ids.size;
-    for (const c of cultures) if ((_a = c.parentIds) == null ? void 0 : _a.some((p) => ids.has(p))) ids.add(c.id);
+    for (const c of cultures) if (owned(c)) ids.add(c.id);
   }
   return cultures.filter((c) => ids.has(c.id));
+}
+function recountBelow(cultures, top) {
+  const kids = cultures.filter((c) => {
+    var _a;
+    return (_a = c.parentIds) == null ? void 0 : _a.includes(top.id);
+  });
+  for (const kid of kids) {
+    const parents = cultures.filter((c) => kid.parentIds.includes(c.id));
+    kid.generation = Math.max(...parents.map((p) => {
+      var _a;
+      return (_a = p.generation) != null ? _a : 0;
+    })) + 1;
+    recountBelow(cultures, kid);
+  }
 }
 function removeLanguage(cultures, id) {
   const gone = withDescendants(cultures, id);
   const kept = cultures.filter((c) => !gone.includes(c));
   for (const c of kept) {
-    if (!gone.some((g) => {
+    if (gone.some((g) => {
       var _a;
       return g.relation === "stage" && ((_a = g.parentIds) == null ? void 0 : _a[0]) === c.id;
-    })) continue;
-    delete c.status;
-    if (c.period) c.period = { from: c.period.from };
+    })) {
+      delete c.status;
+      if (c.period) c.period = { from: c.period.from };
+    }
+    if (gone.some((g) => {
+      var _a;
+      return g.reconstructedFrom === c.id && ((_a = c.parentIds) == null ? void 0 : _a.includes(g.id));
+    })) {
+      for (const key of ["parentIds", "relation", "driftMode", "driftLevel", "driftPackIds", "driftWaves", "driftProgress", "soundChanges", "wear"]) delete c[key];
+      c.roots = c.roots.map((r) => {
+        const own = { ...r };
+        delete own.etyma;
+        delete own.irregular;
+        return own;
+      });
+      delete c.generation;
+      recountBelow(kept, c);
+    }
   }
   return kept;
+}
+function driftBefore(child, d) {
+  var _a;
+  return child.period && d.from !== void 0 ? wavesForSpan(child.period.from - d.from, d.rate) : (_a = d.drift) != null ? _a : "sister";
+}
+function checkAncestor(child, from) {
+  var _a;
+  if ((_a = child.parentIds) == null ? void 0 : _a.length) return `${child.name} already has an ancestor.`;
+  if (child.period && (from === void 0 || from >= child.period.from)) return `The ancestor has to begin before ${child.name} does, in ${child.period.from}.`;
+  return null;
+}
+function addAncestor(cultures, child, d) {
+  const made = deriveAncestor(child, d.name, driftBefore(child, d), d.packId, d.relation);
+  if (child.period && d.from !== void 0) made.ancestor.period = { from: d.from, to: child.period.from };
+  const next = cultures.map((c) => c.id === child.id ? made.child : c);
+  next.push(made.ancestor);
+  recountBelow(next, made.child);
+  return { ancestor: made.ancestor, cultures: next };
+}
+function suggestAncestorName(child, relation, world, taken, from) {
+  var _a;
+  const labels = [...world.ages.map((a) => a.label), "Old", "Middle", "Modern", "Late", "Early"];
+  const prefix = labels.find((l) => child.name.startsWith(`${l} `));
+  const base = child.name.slice(prefix ? prefix.length + 1 : 0).replace(/^Proto-/, "");
+  const used = new Set(taken.map((n) => n.toLowerCase()));
+  const age = from === void 0 ? "" : ageAt(world, from);
+  const options = relation === "branch" ? [`Proto-${base}`, `Pre-${base}`] : [age, "Old", "Early"].filter((l) => l && l !== prefix).map((l) => `${l} ${base}`);
+  return (_a = options.find((n) => !used.has(n.toLowerCase()))) != null ? _a : mintLanguageName(child, taken);
 }
 function driftFor(parent, d) {
   var _a;
@@ -5810,6 +6032,23 @@ var LanguageForgePlugin = class extends import_obsidian.Plugin {
       }
     });
     this.addCommand({
+      id: "add-ancestor",
+      name: "Give a language an ancestor",
+      callback: () => {
+        const roots = this.data.cultures.filter((c) => {
+          var _a2;
+          return !((_a2 = c.parentIds) == null ? void 0 : _a2.length);
+        });
+        if (roots.length === 0) {
+          new import_obsidian.Notice("No cultures yet \u2014 create one first.");
+          return;
+        }
+        new PickCultureModal(this.app, this, (c) => new AncestorModal(this.app, this, c, () => {
+          new FamilyTreeModal(this.app, this).open();
+        }).open(), "Choose", roots).open();
+      }
+    });
+    this.addCommand({
       id: "create-contact-edge",
       name: "Connect two languages via contact",
       callback: () => {
@@ -6049,6 +6288,14 @@ var LanguageForgePlugin = class extends import_obsidian.Plugin {
     this.upsertCulture(culture);
     await this.persist();
     if (earlier && this.hasCulturePage(earlier)) await this.writeCultureNote(earlier);
+  }
+  /** Save a language's new ancestor. The language's own words do not change. */
+  async acceptAncestor(cultures, childId) {
+    this.data.cultures = cultures;
+    this.notifyDataChanged();
+    await this.persist();
+    const child = cultures.find((c) => c.id === childId);
+    if (child && this.hasCulturePage(child)) await this.writeCultureNote(child);
   }
   /** Remove a language and its descendants. Notes in the vault are left alone. */
   async deleteLanguage(culture) {
@@ -6957,7 +7204,7 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
     })).addButton((b) => b.setButtonText("Apply").setCta().onClick(() => this.render()));
   }
   async renderEditTab(parent) {
-    var _a, _b;
+    var _a, _b, _c;
     if (this.plugin.data.cultures.length === 0) {
       parent.createEl("p", {
         text: "No languages yet. Create one on the New or Seeded tab.",
@@ -7018,6 +7265,10 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
       };
       const datesBtn = row.createEl("button", { text: "Dates" });
       datesBtn.onclick = () => new DatesModal(this.app, this.plugin, c, () => this.render()).open();
+      if (!((_c = c.parentIds) == null ? void 0 : _c.length)) {
+        const ancestorBtn = row.createEl("button", { text: "Add ancestor" });
+        ancestorBtn.onclick = () => new AncestorModal(this.app, this.plugin, c, () => this.render()).open();
+      }
       const deleteBtn = row.createEl("button", { text: "Delete" });
       deleteBtn.onclick = () => new DeleteLanguageModal(this.app, this.plugin, c, () => this.render()).open();
       row.createDiv({ cls: "lf-gen-spacer" });
@@ -7188,6 +7439,140 @@ function mountWorldSettings(parent, plugin, onSaved) {
     onCommit(t.inputEl);
   });
 }
+var AncestorModal = class extends import_obsidian.Modal {
+  constructor(app, plugin, culture, onDone) {
+    super(app);
+    this.name = "";
+    this.relation = "branch";
+    this.rate = "normal";
+    this.drift = "sister";
+    this.packTouched = false;
+    this.preview = null;
+    this.plugin = plugin;
+    this.culture = culture;
+    this.onDone = onDone;
+    this.from = culture.period ? String(culture.period.from - 1e3) : "";
+    this.packId = suggestAncestorPack(culture, this.amount());
+  }
+  year() {
+    var _a;
+    return this.culture.period ? (_a = parseYear(this.from)) != null ? _a : void 0 : void 0;
+  }
+  amount() {
+    return driftBefore(this.culture, { from: this.year(), rate: this.rate, drift: this.drift });
+  }
+  onOpen() {
+    elevateStackedModal(this);
+    this.contentEl.addClass("languageforge-modal");
+    this.render();
+  }
+  render() {
+    const { contentEl, culture } = this;
+    contentEl.empty();
+    contentEl.createEl("h2", { text: `An ancestor for ${culture.name}` });
+    contentEl.createEl("p", {
+      text: `Works backwards from ${culture.name}'s own words to an older language they could have come from. ${culture.name} keeps every word it has. Afterwards you can branch sister languages off the ancestor.`,
+      cls: "lf-hint"
+    });
+    new import_obsidian.Setting(contentEl).setName("Ancestor's name").setDesc("Optional. Leave blank for one based on this language's name.").addText((t) => t.setPlaceholder("Blank for automatic").setValue(this.name).onChange((v) => this.name = v));
+    new import_obsidian.Setting(contentEl).setName(`How ${culture.name} came from it`).addDropdown((d) => {
+      d.addOption("branch", "It branched off");
+      d.addOption("stage", "It is a later stage of the same language");
+      d.setValue(this.relation).onChange((v) => this.relation = v);
+    });
+    const moved = () => {
+      if (!this.packTouched) this.packId = suggestAncestorPack(culture, this.amount());
+      this.render();
+    };
+    if (culture.period) {
+      new import_obsidian.Setting(contentEl).setName("Ancestor spoken from").setDesc(`${culture.name} begins in ${culture.period.from}. The years between set how different the ancestor is.`).addText((t) => {
+        t.setValue(this.from).onChange((v) => {
+          this.from = v;
+        });
+        t.inputEl.addEventListener("change", moved);
+      });
+      new import_obsidian.Setting(contentEl).setName("Pace of change").addDropdown((d) => {
+        for (const r of RATES) d.addOption(r.value, r.label);
+        d.setValue(this.rate).onChange((v) => {
+          this.rate = v;
+          moved();
+        });
+      });
+    } else {
+      new import_obsidian.Setting(contentEl).setName("Distance").setDesc("How different the ancestor is. Give this language dates first to set it in years.").addDropdown((d) => {
+        for (const lvl of DRIFT_LEVELS) d.addOption(lvl.value, lvl.label);
+        d.setValue(this.drift).onChange((v) => {
+          this.drift = v;
+          moved();
+        });
+      });
+    }
+    new import_obsidian.Setting(contentEl).setName("What happened since").setDesc("The sound changes that turned the ancestor's words into today's.").addDropdown((d) => {
+      var _a;
+      for (const id of descentPackIds()) d.addOption(id, (_a = DRIFT_PACK_LABELS[id]) != null ? _a : id);
+      d.setValue(this.packId).onChange((v) => {
+        this.packId = v;
+        this.packTouched = true;
+        this.renderPreview();
+      });
+    });
+    this.preview = contentEl.createDiv();
+    this.renderPreview();
+    const buttons = new import_obsidian.Setting(contentEl);
+    buttons.addButton((b) => b.setButtonText("Cancel").onClick(() => this.close()));
+    buttons.addButton((b) => b.setButtonText("Add ancestor").setCta().onClick(() => this.save()));
+  }
+  renderPreview() {
+    if (!this.preview) return;
+    this.preview.empty();
+    const problem = checkAncestor(this.culture, this.year());
+    if (problem) {
+      this.preview.createEl("p", { text: problem, cls: "lf-hint lf-problem" });
+      return;
+    }
+    const past = reconstruct(this.culture, this.packId, this.amount());
+    if (past.share === 0) {
+      this.preview.createEl("p", {
+        text: `${this.culture.name}'s words rule this one out: they still have the sounds it would have changed. Pick another, or go further back.`,
+        cls: "lf-hint lf-problem"
+      });
+      return;
+    }
+    const misfits = past.misfits ? ` ${past.misfits} of ${past.words.length} words don't fit and will be marked irregular.` : "";
+    this.preview.createEl("p", { text: `About ${Math.round(past.share * 100)}% of its words were different then.${misfits}`, cls: "lf-hint" });
+    const list = this.preview.createDiv({ cls: "lf-ancestor-words" });
+    for (const { root, form } of past.words.filter((w) => w.form !== w.root.form.toLowerCase()).slice(0, 8)) {
+      list.createDiv({ text: `*${form} > ${root.form.toLowerCase()} "${root.meaning}"` });
+    }
+  }
+  async save() {
+    const { culture, plugin } = this;
+    const from = this.year();
+    const problem = checkAncestor(culture, from);
+    if (problem) {
+      new import_obsidian.Notice(problem);
+      return;
+    }
+    if (reconstruct(culture, this.packId, this.amount()).share === 0) {
+      new import_obsidian.Notice(`${culture.name}'s words rule that sound-change pack out. Pick another.`);
+      return;
+    }
+    const taken = plugin.data.cultures.map((c) => c.name);
+    const name = this.name.trim() || suggestAncestorName(culture, this.relation, plugin.data.world, taken, from);
+    if (taken.some((n) => n.toLowerCase() === name.toLowerCase())) {
+      new import_obsidian.Notice("A culture with that name already exists.");
+      return;
+    }
+    const made = addAncestor(plugin.data.cultures, culture, { name, relation: this.relation, from, rate: this.rate, drift: this.drift, packId: this.packId });
+    await plugin.acceptAncestor(made.cultures, culture.id);
+    this.close();
+    new import_obsidian.Notice(`${name} is now the ancestor of ${culture.name}.`);
+    this.onDone();
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+};
 var DatesModal = class extends import_obsidian.Modal {
   constructor(app, plugin, culture, onDone) {
     var _a, _b;
@@ -7267,6 +7652,11 @@ var DeleteLanguageModal = class extends import_obsidian.Modal {
     contentEl.addClass("languageforge-modal");
     contentEl.createEl("h2", { text: `Delete ${this.culture.name}?` });
     const others = withDescendants(this.plugin.data.cultures, this.culture.id).filter((c) => c.id !== this.culture.id);
+    const survivor = this.plugin.data.cultures.find((c) => {
+      var _a;
+      return c.id === this.culture.reconstructedFrom && ((_a = c.parentIds) == null ? void 0 : _a.includes(this.culture.id));
+    });
+    if (survivor) contentEl.createEl("p", { text: `${survivor.name} stays, with all its words. It only loses this ancestor.` });
     contentEl.createEl("p", {
       text: (others.length ? `Everything that comes from it goes too: ${others.map((c) => c.name).join(", ")}. ` : "") + "This cannot be undone. Language pages already in your vault are left where they are."
     });
@@ -8227,8 +8617,9 @@ ${indent}${marker}${name}`).join("");
   }
 };
 var PickCultureModal = class extends import_obsidian.Modal {
-  constructor(app, plugin, onPick, buttonText = "Save card") {
+  constructor(app, plugin, onPick, buttonText = "Save card", cultures = plugin.data.cultures) {
     super(app);
+    this.cultures = cultures;
     this.plugin = plugin;
     this.onPick = onPick;
     this.buttonText = buttonText;
@@ -8237,7 +8628,7 @@ var PickCultureModal = class extends import_obsidian.Modal {
     const { contentEl } = this;
     contentEl.addClass("languageforge-modal");
     contentEl.createEl("h2", { text: "Which culture?" });
-    for (const c of this.plugin.data.cultures) {
+    for (const c of this.cultures) {
       new import_obsidian.Setting(contentEl).setName(c.name).setDesc(c.summary).addButton((b) => b.setButtonText(this.buttonText).onClick(() => {
         this.close();
         void this.onPick(c);
