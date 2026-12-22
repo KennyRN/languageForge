@@ -63,6 +63,8 @@ The **Child** tab has three modes:
 - **Language blending:** two or more parents fuse into one new mixed language.
 - **Language intermixing:** a donor lends loanwords to a borrower; no new language is made.
 
+Sound change is regular: when a language turns *k* into *h*, it does so in every word, which is what makes related languages look related. A few words (about 3%) hold out and keep their old form, and are marked irregular. The language page lists the sound changes in order, and the glossary shows each word's history back to its oldest ancestor.
+
 **Naming traditions**
 
 A language can follow one of nine naming traditions (Old Norse, Anglo-Saxon, Roman, Greek, Gaelic, Welsh, Slavic, Puritan English, Finnic). Pick one when you create the language, or later under **Edit → Classes**. People, places and houses then come out in that tradition's shapes: two-part given names, patronymics, epithets, and place-name endings. Titles and your own custom classes keep using the plain generator.

@@ -1,8 +1,7 @@
 // Drift budget — what language history needs from sound change.
-// Every test here is marked `todo` because the engine does not meet it yet (measured in the
-// December 2026 audit). They run and report on every `npm test` without failing the build.
-// As Phases 1 and 2 land, remove `todo` from each one that turns green: it then becomes a
-// regression test.
+// Tests marked `todo` are not met yet. They run and report on every `npm test` without
+// failing the build. As a phase lands, remove `todo` from each one that turns green: it then
+// becomes a regression test. Phase 1 is done.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { deriveCulture, DRIFT_PACKS, MOOD_DEFAULT_DRIFT_PACK, Culture } from "../src/core";
@@ -11,23 +10,23 @@ import { MOODS, pinClock, proto, changedShare, read } from "./helpers";
 pinClock();
 const DESCENT = Object.keys(DRIFT_PACKS).filter(id => DRIFT_PACKS[id].appliesTo === "descent");
 
-test("Phase 1: an unconditional rule applies to every eligible word", { todo: true }, () => {
+test("Phase 1: an unconditional rule applies to every eligible word", () => {
   const p = proto("harsh", "regular");
   const d = deriveCulture(p, "D", "distant", ["germanic_hardening"]);
   // germanic_hardening turns every k into h and every g into k, so no original k may survive
   // as a plain k in the same position; simplest observable: a root with no g cannot contain k.
-  const leaks = p.roots.filter((r, i) => !/g/i.test(r.form) && /k/i.test(r.form) && /k/i.test(d.roots[i].form));
+  const leaks = p.roots.filter((r, i) => !/g/i.test(r.form) && /k/i.test(r.form) && /k/i.test(d.roots[i].form) && !d.roots[i].irregular);
   assert.equal(leaks.length, 0, `${leaks.length} roots kept a k that the rule should have changed`);
 });
 
-test("Phase 1: the same recipe gives the same daughter", { todo: true }, () => {
+test("Phase 1: the same recipe gives the same daughter", () => {
   const p = proto("harsh", "repeat");
   const a = deriveCulture(p, "A", "sister", ["romance_softening"]);
   const b = deriveCulture(p, "A", "sister", ["romance_softening"]);
   assert.deepEqual(a.roots.map(r => r.form), b.roots.map(r => r.form));
 });
 
-test("Phase 1: vocabulary and name elements undergo the same changes", { todo: true }, () => {
+test("Phase 1: vocabulary and name elements undergo the same changes", () => {
   const p = proto("harsh", "consistent");
   const d = deriveCulture(p, "D", "distant", ["germanic_hardening"]);
   const elements = [...d.elements.start, ...d.elements.middle, ...d.elements.end];
@@ -37,7 +36,7 @@ test("Phase 1: vocabulary and name elements undergo the same changes", { todo: t
   assert.equal(stale.length, 0, `${stale.length} elements kept an unshifted k`);
 });
 
-test("Phase 1: no regex lookbehind in the core (older WebKit: Obsidian on iOS < 16.4, Tauri on macOS < 13.3)", { todo: true }, () => {
+test("Phase 1: no regex lookbehind in the core (older WebKit: Obsidian on iOS < 16.4, Tauri on macOS < 13.3)", () => {
   assert.ok(!/\(\?<[=!]/.test(read("src/engine.ts")));
 });
 
@@ -83,7 +82,7 @@ test("Phase 2: four erosion steps make words shorter", { todo: true }, () => {
   assert.deepEqual(longer, []);
 });
 
-test("Phase 2: drift leaves no doubled-digraph artefacts", { todo: true }, () => {
+test("Phase 2: drift leaves no doubled-digraph artefacts", () => {
   let cur: Culture = proto("harsh", "artefact");
   const bad: string[] = [];
   for (let g = 1; g <= 4; g++) {

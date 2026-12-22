@@ -262,7 +262,7 @@ export default class LanguageForgePlugin extends Plugin {
     const existing = this.findGlossaryNote(culture);
     const path = existing?.path ?? this.glossaryPathFor(culture);
     const prior = existing ? await this.app.vault.read(existing) : undefined;
-    const content = renderGlossaryPage(culture, prior);
+    const content = renderGlossaryPage(culture, this.data.cultures, prior);
     if (existing) await this.app.vault.modify(existing, content);
     else await this.app.vault.create(path, content);
     return path;
@@ -761,6 +761,10 @@ class CreateLanguageModal extends Modal {
       const culture = deriveCulture(
         parentCulture, name, this.childDriftLevel, [this.childDriftPackId], overrides, this.childSpellingMode,
       );
+      const twin = this.plugin.data.cultures.find(c =>
+        c.parentIds?.length === 1 && c.parentIds[0] === parentCulture.id
+        && JSON.stringify(c.soundChanges) === JSON.stringify(culture.soundChanges));
+      if (twin) new Notice(`${twin.name} has the same parent and sound changes, so the two will share their words. Pick another pack or drift level to set them apart.`);
       this.close();
       new CultureCardModal(this.app, this.plugin, culture, true).open();
     }));

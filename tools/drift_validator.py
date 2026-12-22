@@ -81,17 +81,33 @@ def _apply_rule(word, frm, to, when):
     return word
 
 
+def _repair(w):
+    """Phonotactic repair after a rule. Mirrors repairWord in src/engine.ts."""
+    w = re.sub(r"([bcdfghjklmnpqrstvwxz])\1{2,}", r"\1\1", w)
+    w = re.sub(r"([cdgkpst])hh+", r"\1h", w)
+    w = re.sub(r"hh+", "h", w)
+    w = w.replace("fh", "f")
+    w = re.sub(rf"[{VOWELS}]{{3,}}", lambda m: m.group(0)[:2], w)
+    w = re.sub(r"([^aeiouylr])([lr])$", r"\1e\2", w)
+    w = re.sub(r"([^aeiouylrmn])([mn])$", r"\1e\2", w)
+    return w
+
+
 def apply_pack(pack, word):
     """Apply a whole pack (ordered, single pass), preserving a leading capital
-    and a leading '-' the way the engine's driftWord does."""
+    and a leading '-' the way the engine's evolveWord does. Word-initial rules
+    skip endings ('-' forms), and no rule may strip a word of its last vowel."""
     lead_dash = word.startswith("-")
     core = word[1:] if lead_dash else word
     cap = core[:1].isupper()
     w = core.lower()
     for r in pack["rules"]:
-        w = _apply_rule(w, r["from"], r["to"], r["when"])
-    if not w:
-        w = core.lower()
+        if lead_dash and r["when"] == "initial":
+            continue
+        nxt = _apply_rule(w, r["from"], r["to"], r["when"])
+        if nxt == w or not nxt or (re.search(r"[aeiouy]", w) and not re.search(r"[aeiouy]", nxt)):
+            continue
+        w = _repair(nxt)
     if cap and w:
         w = w[0].upper() + w[1:]
     return ("-" + w) if lead_dash else w

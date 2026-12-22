@@ -716,9 +716,7 @@ export const DRIFT_PACKS: Record<string, DriftPack> = {
       { "from": "d", "to": "t", "when": "always", "gloss": "voiced stop hardens" },
       { "from": "g", "to": "k", "when": "always", "gloss": "voiced stop hardens" },
       { "from": "v", "to": "f", "when": "final", "gloss": "final obstruent devoices (easier to release)" },
-      { "from": "z", "to": "s", "when": "final", "gloss": "final obstruent devoices" },
-      { "from": "thh", "to": "th", "when": "always", "gloss": "tidy: a stop spirantising beside an existing th leaves th, not thh" },
-      { "from": "hh", "to": "h", "when": "always", "gloss": "tidy: doubled h simplifies" }
+      { "from": "z", "to": "s", "when": "final", "gloss": "final obstruent devoices" }
     ]
   },
   "prestige_exonym": {

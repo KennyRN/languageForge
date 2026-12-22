@@ -2,7 +2,7 @@
   "_meta": {
     "title": "Drift-Pack Library",
     "purpose": "Ordered sound-change rulesets that age or shift a language. Selected per derivation (Gap 1 fix). Replaces the single hard-coded SOUND_CHANGE_RULES stub in engine.ts.",
-    "how_they_fit": "deriveCulture / driftWord take one or more packs instead of a bare intensity. Rules apply in listed ORDER as a single pass (order enables feeding chains, e.g. p>b then b>v turns intervocalic p into v). Intensity (dialect/sister/distant) becomes a probability multiplier on whether each rule fires, so 'how far along the chain' stays tunable.",
+    "how_they_fit": "deriveCulture / evolveWord take one or more packs instead of a bare intensity. Rules apply in listed ORDER as a single pass (order enables feeding chains, e.g. p>b then b>v turns intervocalic p into v). Rules are REGULAR: one that is reached applies to every eligible word. Intensity (dialect/sister/distant) sets how far down the ordered list a derivation gets, so 'how far along the chain' stays tunable. A repair pass after each rule tidies its output (thh to th, no triple consonants, no unsayable final clusters), so packs need no tidy-up rules.",
     "the_ease_law_resolved": "The framework says 'drift always becomes easier.' Fortition (hardening) isn't strictly easier, so each pack carries a 'direction': 'erosion' packs (softening, compression) obey the ease law and are the safe default; 'shift' packs (vowel-shift, hardening) are systematic, consistent remaps that need not ease articulation. The Step 6 name gate runs on all output regardless, so shift packs cannot produce unreadable names.",
     "rule_shape": {
       "from": "grapheme(s) to match (may be multi-char: geminates 'tt', digraphs 'dh', diphthongs 'ae')",
@@ -12,16 +12,16 @@
     },
     "when_vocabulary": {
       "always": "unconditional global replace",
-      "intervocalic": "between two vowels — regex (?<=[aeiou])X(?=[aeiou])",
+      "intervocalic": "between two vowels — the characters either side are both a/e/i/o/u",
       "initial": "word-initial (after any capital marker) — /^X/",
       "final": "word-final — /X$/",
-      "after_vowel": "(?<=[aeiou])X",
+      "after_vowel": "the character before X is a vowel",
       "before_vowel": "X(?=[aeiou])",
-      "after_consonant": "(?<=[^aeiou])X",
+      "after_consonant": "the character before X exists and is not a vowel",
       "before_consonant": "X(?=[^aeiou])",
       "unstressed": "in an unstressed syllable; engine approximates as non-initial-syllable. Engine MUST guard the result through the joinery/gate check, since vowel deletion here can create clusters."
     },
-    "capitalization_and_dash": "Rules operate on the lowercased core. The engine preserves a leading capital (start-slot marker) and a leading '-' (end-slot marker) around the transformation, exactly as the current driftWord already does.",
+    "capitalization_and_dash": "Rules operate on the lowercased core. The engine preserves a leading capital (start-slot marker) and a leading '-' (end-slot marker) around the transformation, as evolveWord does.",
     "validation": "drift_validator.py enforces this schema, family/direction consistency, the ease heuristic on erosion packs, the 26-letter constraint on outputs, inverse-pair and duplicate detection, and prints a before/after demo per pack. A FAIL blocks the build."
   },
 
@@ -137,9 +137,7 @@
         { "from": "d", "to": "t", "when": "always", "gloss": "voiced stop hardens" },
         { "from": "g", "to": "k", "when": "always", "gloss": "voiced stop hardens" },
         { "from": "v", "to": "f", "when": "final", "gloss": "final obstruent devoices (easier to release)" },
-        { "from": "z", "to": "s", "when": "final", "gloss": "final obstruent devoices" },
-        { "from": "thh", "to": "th", "when": "always", "gloss": "tidy: a stop spirantising beside an existing th leaves th, not thh" },
-        { "from": "hh", "to": "h", "when": "always", "gloss": "tidy: doubled h simplifies" }
+        { "from": "z", "to": "s", "when": "final", "gloss": "final obstruent devoices" }
       ]
     },
 
