@@ -100,6 +100,22 @@ test("deriving a second daughter by the same recipe warns that the two will matc
   assert.equal(warned(), 1);
 });
 
+test("a second pack can be stacked from the Child tab", async () => {
+  const plugin = await freshPlugin();
+  const a = mk("Alder", "harsh");
+  plugin.upsertCulture(a);
+  plugin.commands.find((c: any) => c.id === "derive-culture").callback();
+  const modal = lastOpened();
+  settingNamed("Sound-change pack")!.controls[0].changeHandler!("vowel_shift");
+  settingNamed("Drift")!.controls[0].changeHandler!("distant");
+  settingNamed("Second sound-change pack")!.controls[0].changeHandler!("germanic_hardening");
+  const hints = (modal.contentEl as FakeEl).all().map(e => e.text);
+  assert.ok(hints.some(t => /would change about \d+% of Alder's words/.test(t)), "no forecast shown");
+  modal.childName = "Stacked";
+  settingButton("Derive language")!.clickHandler!();
+  assert.deepEqual(lastOpened().culture.driftPackIds, ["vowel_shift", "germanic_hardening"]);
+});
+
 test("an open family tree re-renders when a language is saved, and stops after closing", async () => {
   const plugin = await freshPlugin();
   plugin.ribbons[0].callback();           // opens the tree (empty state)

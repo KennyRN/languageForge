@@ -7,12 +7,12 @@ import {
 } from "obsidian";
 import {
   AgedSnapshot, Category, ClassLean, ContactDomain, ContactEdge, ContactPreview, ContactType, Culture,
-  DriftLevel, DRIFT_PACKS, ENV_DEFAULT_PACK, GeneratedName, NameClass,
-  MOOD_DEFAULT_DRIFT_PACK, Mood, NAMING_TRADITIONS, PlaceType, Register,
+  DriftLevel, DriftStage, DRIFT_PACKS, ENV_DEFAULT_PACK, GeneratedName, NameClass,
+  Mood, NAMING_TRADITIONS, PlaceType, Register,
   SeedTraits, SpellingMode,
   acceptLoanedRoots, addClass, ageCulture, classSpecimens, deriveCulture, editClass,
   ensureCultureClasses, extractDescriptionFromPage, generateBatch, generateTraditionBatch, importNames,
-  makeCultureCard, mergeCultures, parseImportInput, previewContactEdge,
+  makeCultureCard, mergeCultures, parseImportInput, previewContactEdge, forecastDrift, suggestDriftPack,
   regenerateClassEndings, removeClass, renameCulture, renderGlossaryPage, renderLanguagePage,
   resolveClassEndings, resolvePlaceSourceCulture, reverseSeedCulture,
   seedCulture, visibleClasses, placeholderName,
@@ -370,6 +370,16 @@ const DRIFT_PACK_LABELS: Record<string, string> = {
   germanic_hardening: "Germanic hardening",
 };
 
+const DRIFT_STAGE_TEXT: Record<DriftStage, string> = {
+  early: "its early wave", middle: "its middle wave", late: "its late wave",
+};
+
+/** What a derivation would do to this parent, in one or two sentences. */
+function forecastText(parent: Culture, packIds: string[], level: DriftLevel): string {
+  const f = forecastDrift(parent, packIds, level);
+  return `This would change about ${Math.round(f.share * 100)}% of ${parent.name}'s words, starting from ${DRIFT_STAGE_TEXT[f.stage]}: ${f.stageDescription}`;
+}
+
 function descentPackIds(): string[] {
   return Object.keys(DRIFT_PACKS).filter(id => DRIFT_PACKS[id].appliesTo === "descent");
 }
@@ -494,6 +504,7 @@ class CreateLanguageModal extends Modal {
   childName = "";
   childDriftLevel: DriftLevel = "sister";
   childDriftPackId = "";
+  childSecondPackId = "";
   childDriftPackTouched = false;
   childSpellingMode: SpellingMode = "phonetic";
   childEnvironment = "none";
@@ -525,8 +536,12 @@ class CreateLanguageModal extends Modal {
 
   defaultChildPack(): string {
     const firstParent = this.plugin.data.cultures.find(c => c.id === this.branchParentId);
-    const mood = firstParent?.mood;
-    return (mood && MOOD_DEFAULT_DRIFT_PACK[mood]) ?? descentPackIds()[0] ?? "";
+    return firstParent ? suggestDriftPack(firstParent) : descentPackIds()[0] ?? "";
+  }
+
+  /** The chosen pack, plus the optional second one. */
+  childPackIds(): string[] {
+    return [...new Set([this.childDriftPackId, this.childSecondPackId])].filter(id => id !== "");
   }
 
   onOpen() {
@@ -744,10 +759,13 @@ class CreateLanguageModal extends Modal {
           this.branchParentId = genGroups[0]?.cultures[0]?.id ?? "";
         }
         d.setValue(this.branchParentId);
-        d.onChange(v => (this.branchParentId = v));
+        d.onChange(v => {
+          this.branchParentId = v;
+          this.render(); // the suggested pack and its forecast depend on the parent
+        });
       });
 
-    this.mountChildCommonControls(parent);
+    this.mountChildCommonControls(parent, this.plugin.data.cultures.find(c => c.id === this.branchParentId));
 
     buttons.addButton(b => b.setButtonText("Derive language").setCta().onClick(() => {
       const overrides = this.childOverrides();
@@ -759,7 +777,7 @@ class CreateLanguageModal extends Modal {
         new Notice("A culture with that name already exists."); return;
       }
       const culture = deriveCulture(
-        parentCulture, name, this.childDriftLevel, [this.childDriftPackId], overrides, this.childSpellingMode,
+        parentCulture, name, this.childDriftLevel, this.childPackIds(), overrides, this.childSpellingMode,
       );
       const twin = this.plugin.data.cultures.find(c =>
         c.parentIds?.length === 1 && c.parentIds[0] === parentCulture.id
@@ -772,24 +790,29 @@ class CreateLanguageModal extends Modal {
 
   /** Name / drift / sound-change pack / spelling / environment — shared by aging and blending;
    *  both bind the same this.child* fields. */
-  mountChildCommonControls(parent: HTMLElement) {
+  mountChildCommonControls(parent: HTMLElement, forecastFor?: Culture) {
     new Setting(parent).setName("New language name")
       .setDesc("Optional. Leave blank to mint a name from the parent tongue's generator.")
       .addText(t => t.setPlaceholder("Blank → auto from generator")
         .setValue(this.childName)
         .onChange(v => (this.childName = v.trim())));
 
+    let updatePackHint = () => {};
     new Setting(parent).setName("Drift")
       .setDesc("How far the branch has diverged from its parent.")
       .addDropdown(d => {
         for (const lvl of DRIFT_LEVELS) d.addOption(lvl.value, lvl.label);
-        d.setValue(this.childDriftLevel).onChange(v => (this.childDriftLevel = v as DriftLevel));
+        d.setValue(this.childDriftLevel).onChange(v => {
+          this.childDriftLevel = v as DriftLevel;
+          updatePackHint();
+        });
       });
 
     const packHint = parent.createEl("p", { cls: "lf-hint" });
-    const updatePackHint = () => {
+    updatePackHint = () => {
       const pack = DRIFT_PACKS[this.childDriftPackId];
-      packHint.setText(pack ? `${pack.plainDescription} ${pack.why}` : "");
+      const forecast = forecastFor ? ` ${forecastText(forecastFor, this.childPackIds(), this.childDriftLevel)}` : "";
+      packHint.setText(pack ? `${pack.plainDescription} ${pack.why}${forecast}` : "");
     };
     new Setting(parent).setName("Sound-change pack")
       .setDesc("The kind of sound change this branch undergoes.")
@@ -798,6 +821,16 @@ class CreateLanguageModal extends Modal {
         d.setValue(this.childDriftPackId).onChange(v => {
           this.childDriftPackId = v;
           this.childDriftPackTouched = true;
+          updatePackHint();
+        });
+      });
+    new Setting(parent).setName("Second sound-change pack")
+      .setDesc("Optional. Runs after the first, for a branch pulled two ways at once.")
+      .addDropdown(d => {
+        d.addOption("", "None");
+        for (const id of descentPackIds()) d.addOption(id, DRIFT_PACK_LABELS[id] ?? id);
+        d.setValue(this.childSecondPackId).onChange(v => {
+          this.childSecondPackId = v;
           updatePackHint();
         });
       });
@@ -874,7 +907,7 @@ class CreateLanguageModal extends Modal {
       }
 
       const culture = mergeCultures(
-        parents, name, this.childDriftLevel, [this.childDriftPackId], this.childOverrides(), this.childSpellingMode,
+        parents, name, this.childDriftLevel, this.childPackIds(), this.childOverrides(), this.childSpellingMode,
       );
       this.close();
       new CultureCardModal(this.app, this.plugin, culture, true).open();
@@ -1735,7 +1768,7 @@ class AgeCultureModal extends Modal {
     super(app);
     this.plugin = plugin;
     this.culture = culture;
-    this.packId = MOOD_DEFAULT_DRIFT_PACK[culture.mood] ?? descentPackIds()[0];
+    this.packId = suggestDriftPack(culture);
   }
 
   render() {
@@ -1751,7 +1784,7 @@ class AgeCultureModal extends Modal {
     const packHint = contentEl.createEl("p", { cls: "lf-hint" });
     const updatePackHint = () => {
       const pack = DRIFT_PACKS[this.packId];
-      packHint.setText(pack ? `${pack.plainDescription} ${pack.why}` : "");
+      packHint.setText(pack ? `${pack.plainDescription} ${pack.why} ${forecastText(this.culture, [this.packId], this.driftLevel)}` : "");
     };
     new Setting(contentEl).setName("Sound-change pack")
       .addDropdown(d => {
@@ -1764,7 +1797,7 @@ class AgeCultureModal extends Modal {
       .setDesc("How far the modern form has worn from the archaic one.")
       .addDropdown(d => {
         for (const lvl of DRIFT_LEVELS) d.addOption(lvl.value, lvl.label);
-        d.setValue(this.driftLevel).onChange(v => (this.driftLevel = v as DriftLevel));
+        d.setValue(this.driftLevel).onChange(v => { this.driftLevel = v as DriftLevel; updatePackHint(); });
       });
 
     new Setting(contentEl).setName("Spelling")

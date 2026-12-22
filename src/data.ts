@@ -599,8 +599,13 @@ export interface SoundChange {
   from: string;
   to: string;
   when: DriftWhen;
+  before?: string; // pattern that must follow the match
+  after?: string;  // pattern that must precede the match
   gloss: string;
 }
+
+export type DriftStage = "early" | "middle" | "late";
+export interface DriftWave { stage: DriftStage; plainDescription: string; rules: SoundChange[]; }
 
 export type EffectFamily = "softening" | "compression" | "vowel-shift" | "hardening" | "reshaping";
 export type DriftDirection = "erosion" | "shift";
@@ -612,7 +617,7 @@ export interface DriftPack {
   appliesTo: DriftAppliesTo;
   plainDescription: string;
   why: string;
-  rules: SoundChange[]; // ORDER MATTERS — applied as a single ordered pass, feeding chains intentional
+  waves: DriftWave[]; // ORDER MATTERS — descent packs have early, middle and late waves
 }
 
 // Auto-generated from data/drift-packs.json (gate-validated). Do not hand-edit rules;
@@ -622,101 +627,916 @@ export const DRIFT_PACKS: Record<string, DriftPack> = {
     "effectFamily": "softening",
     "direction": "erosion",
     "appliesTo": "descent",
-    "plainDescription": "Hard stops soften and voice between vowels, then spirantise; doubles simplify.",
+    "plainDescription": "Hard stops soften, turn breathy, then vanish; doubles and endings wear down.",
     "why": "The Western Romance path (Latin to Spanish/Italian): vita-like forms wear toward vida-like ones. Names come out fluid and worn.",
-    "rules": [
-      { "from": "p", "to": "b", "when": "intervocalic", "gloss": "voiceless stop p voices between vowels" },
-      { "from": "t", "to": "d", "when": "intervocalic", "gloss": "voiceless stop t voices between vowels" },
-      { "from": "c", "to": "g", "when": "intervocalic", "gloss": "voiceless stop k/c voices between vowels" },
-      { "from": "k", "to": "g", "when": "intervocalic", "gloss": "voiceless stop k voices between vowels" },
-      { "from": "b", "to": "v", "when": "intervocalic", "gloss": "voiced stop b spirantises (feeds from p>b)" },
-      { "from": "d", "to": "dh", "when": "intervocalic", "gloss": "voiced stop d spirantises to a soft th (feeds from t>d)" },
-      { "from": "g", "to": "gh", "when": "intervocalic", "gloss": "voiced stop g spirantises (feeds from c/k>g)" },
-      { "from": "pp", "to": "p", "when": "always", "gloss": "geminate simplifies" },
-      { "from": "tt", "to": "t", "when": "always", "gloss": "geminate simplifies" },
-      { "from": "kk", "to": "k", "when": "always", "gloss": "geminate simplifies" },
-      { "from": "ll", "to": "l", "when": "always", "gloss": "geminate simplifies" }
+    "waves": [
+      {
+        "stage": "early",
+        "plainDescription": "Voiceless stops voice between vowels, then doubles simplify.",
+        "rules": [
+          {
+            "from": "t",
+            "to": "d",
+            "when": "intervocalic",
+            "gloss": "t voices to d between vowels"
+          },
+          {
+            "from": "k",
+            "to": "g",
+            "when": "intervocalic",
+            "gloss": "k voices to g between vowels"
+          },
+          {
+            "from": "c",
+            "to": "g",
+            "when": "intervocalic",
+            "gloss": "c voices to g between vowels"
+          },
+          {
+            "from": "p",
+            "to": "b",
+            "when": "intervocalic",
+            "gloss": "p voices to b between vowels"
+          },
+          {
+            "from": "pp",
+            "to": "p",
+            "when": "always",
+            "gloss": "double p simplifies"
+          },
+          {
+            "from": "tt",
+            "to": "t",
+            "when": "always",
+            "gloss": "double t simplifies"
+          },
+          {
+            "from": "kk",
+            "to": "k",
+            "when": "always",
+            "gloss": "double k simplifies"
+          },
+          {
+            "from": "ll",
+            "to": "l",
+            "when": "always",
+            "gloss": "double l simplifies"
+          },
+          {
+            "from": "nn",
+            "to": "n",
+            "when": "always",
+            "gloss": "double n simplifies"
+          }
+        ]
+      },
+      {
+        "stage": "middle",
+        "plainDescription": "Voiced stops turn breathy, k softens before front vowels, and weak middle vowels drop.",
+        "rules": [
+          {
+            "from": "d",
+            "to": "dh",
+            "when": "intervocalic",
+            "gloss": "d softens to dh between vowels"
+          },
+          {
+            "from": "g",
+            "to": "gh",
+            "when": "intervocalic",
+            "gloss": "g softens to gh between vowels"
+          },
+          {
+            "from": "b",
+            "to": "v",
+            "when": "intervocalic",
+            "gloss": "b softens to v between vowels"
+          },
+          {
+            "from": "T",
+            "to": "D",
+            "when": "always",
+            "after": "V",
+            "before": "R",
+            "gloss": "a stop voices between a vowel and l or r"
+          },
+          {
+            "from": "T",
+            "to": "D",
+            "when": "always",
+            "after": "R",
+            "before": "V",
+            "gloss": "a stop voices after l or r inside a word"
+          },
+          {
+            "from": "k",
+            "to": "ch",
+            "when": "before_vowel",
+            "before": "i",
+            "gloss": "k softens to ch before i"
+          },
+          {
+            "from": "k",
+            "to": "ch",
+            "when": "before_vowel",
+            "before": "e",
+            "gloss": "k softens to ch before e"
+          },
+          {
+            "from": "V",
+            "to": "",
+            "when": "unstressed",
+            "after": "VC",
+            "before": "CV",
+            "gloss": "unstressed vowels drop out between single consonants"
+          },
+          {
+            "from": "m",
+            "to": "n",
+            "when": "final",
+            "gloss": "final m becomes n"
+          }
+        ]
+      },
+      {
+        "stage": "late",
+        "plainDescription": "Breathy consonants vanish, clusters even out, vowels left side by side merge, and endings wear off.",
+        "rules": [
+          {
+            "from": "gh",
+            "to": "",
+            "when": "after_vowel",
+            "gloss": "gh is lost after a vowel"
+          },
+          {
+            "from": "dh",
+            "to": "",
+            "when": "after_vowel",
+            "gloss": "dh is lost after a vowel"
+          },
+          {
+            "from": "D",
+            "to": "",
+            "when": "always",
+            "after": "V",
+            "before": "R",
+            "gloss": "a voiced stop fades between a vowel and l or r"
+          },
+          {
+            "from": "kt",
+            "to": "tt",
+            "when": "always",
+            "gloss": "kt evens out to tt"
+          },
+          {
+            "from": "rr",
+            "to": "r",
+            "when": "always",
+            "gloss": "double r simplifies"
+          },
+          {
+            "from": "RN",
+            "to": "22",
+            "when": "always",
+            "after": "V",
+            "gloss": "l or r takes on the sound of a following m or n"
+          },
+          {
+            "from": "aa",
+            "to": "a",
+            "when": "always",
+            "gloss": "vowels left touching merge"
+          },
+          {
+            "from": "oo",
+            "to": "o",
+            "when": "always",
+            "gloss": "vowels left touching merge"
+          },
+          {
+            "from": "ae",
+            "to": "e",
+            "when": "always",
+            "gloss": "ae levels to e"
+          },
+          {
+            "from": "au",
+            "to": "o",
+            "when": "always",
+            "gloss": "au levels to o"
+          },
+          {
+            "from": "e",
+            "to": "",
+            "when": "final",
+            "gloss": "final e is lost"
+          },
+          {
+            "from": "o",
+            "to": "",
+            "when": "final",
+            "gloss": "final o is lost"
+          },
+          {
+            "from": "n",
+            "to": "",
+            "when": "final",
+            "after": "V",
+            "gloss": "final n is lost after a vowel"
+          }
+        ]
+      }
     ]
   },
   "celtic_lenition": {
     "effectFamily": "softening",
     "direction": "erosion",
     "appliesTo": "descent",
-    "plainDescription": "Intervocalic consonants weaken toward fricatives and h; m goes to v, s goes to h, then h and final vowels wear away.",
+    "plainDescription": "Consonants between vowels weaken to fricatives and h, which then fade; endings and weak vowels fall.",
     "why": "The Celtic lenition pattern: consonants soften between vowels in distinctive ways (s>h, m>v) that give a different flavour from the Romance path.",
-    "rules": [
-      { "from": "t", "to": "th", "when": "intervocalic", "gloss": "t spirantises" },
-      { "from": "c", "to": "gh", "when": "intervocalic", "gloss": "k/c weakens to a back fricative" },
-      { "from": "k", "to": "gh", "when": "intervocalic", "gloss": "k weakens to a back fricative" },
-      { "from": "b", "to": "v", "when": "intervocalic", "gloss": "b spirantises" },
-      { "from": "m", "to": "v", "when": "intervocalic", "gloss": "nasal lenites to v (the Irish 'mh')" },
-      { "from": "s", "to": "h", "when": "intervocalic", "gloss": "s lenites to h" },
-      { "from": "d", "to": "dh", "when": "intervocalic", "gloss": "d spirantises to a soft th" },
-      { "from": "h", "to": "", "when": "intervocalic", "gloss": "the h from s>h drops between vowels, offsetting the spirantisations" },
-      { "from": "e", "to": "", "when": "final", "gloss": "final unstressed vowel apocope (the ease law)" },
-      { "from": "a", "to": "", "when": "final", "gloss": "final unstressed vowel apocope (the ease law)" }
+    "waves": [
+      {
+        "stage": "early",
+        "plainDescription": "Consonants between vowels weaken to fricatives and h.",
+        "rules": [
+          {
+            "from": "t",
+            "to": "th",
+            "when": "intervocalic",
+            "gloss": "t weakens to th"
+          },
+          {
+            "from": "c",
+            "to": "gh",
+            "when": "intervocalic",
+            "gloss": "c weakens to gh"
+          },
+          {
+            "from": "k",
+            "to": "gh",
+            "when": "intervocalic",
+            "gloss": "k weakens to gh"
+          },
+          {
+            "from": "b",
+            "to": "v",
+            "when": "intervocalic",
+            "gloss": "b weakens to v"
+          },
+          {
+            "from": "m",
+            "to": "v",
+            "when": "intervocalic",
+            "gloss": "m weakens to v (the Irish 'mh')"
+          },
+          {
+            "from": "s",
+            "to": "h",
+            "when": "intervocalic",
+            "gloss": "s weakens to h"
+          },
+          {
+            "from": "d",
+            "to": "dh",
+            "when": "intervocalic",
+            "gloss": "d weakens to dh"
+          },
+          {
+            "from": "g",
+            "to": "gh",
+            "when": "intervocalic",
+            "gloss": "g weakens to gh"
+          }
+        ]
+      },
+      {
+        "stage": "middle",
+        "plainDescription": "The h fades, final vowels fall, and a surviving i colours the vowel before it.",
+        "rules": [
+          {
+            "from": "a",
+            "to": "e",
+            "when": "always",
+            "before": "C+i",
+            "gloss": "a becomes e when the next syllable has i"
+          },
+          {
+            "from": "o",
+            "to": "e",
+            "when": "always",
+            "before": "C+i",
+            "gloss": "o becomes e when the next syllable has i"
+          },
+          {
+            "from": "h",
+            "to": "",
+            "when": "intervocalic",
+            "gloss": "h is lost between vowels"
+          },
+          {
+            "from": "D",
+            "to": "",
+            "when": "always",
+            "after": "R",
+            "before": "V",
+            "gloss": "a voiced stop fades between l or r and a vowel"
+          },
+          {
+            "from": "e",
+            "to": "",
+            "when": "final",
+            "gloss": "final e is lost"
+          },
+          {
+            "from": "a",
+            "to": "",
+            "when": "final",
+            "gloss": "final a is lost"
+          },
+          {
+            "from": "i",
+            "to": "",
+            "when": "final",
+            "gloss": "final i is lost"
+          }
+        ]
+      },
+      {
+        "stage": "late",
+        "plainDescription": "Weak middle vowels drop, and the old fricatives fade in turn.",
+        "rules": [
+          {
+            "from": "V",
+            "to": "",
+            "when": "unstressed",
+            "after": "VC",
+            "before": "CV",
+            "gloss": "unstressed vowels drop out between single consonants"
+          },
+          {
+            "from": "D",
+            "to": "",
+            "when": "always",
+            "after": "V",
+            "before": "R",
+            "gloss": "a voiced stop fades between a vowel and l or r"
+          },
+          {
+            "from": "D",
+            "to": "",
+            "when": "always",
+            "after": "V",
+            "before": "N",
+            "gloss": "a voiced stop fades between a vowel and m or n"
+          },
+          {
+            "from": "rr",
+            "to": "r",
+            "when": "always",
+            "gloss": "double r simplifies"
+          },
+          {
+            "from": "T",
+            "to": "D",
+            "when": "always",
+            "after": "R",
+            "before": "V",
+            "gloss": "a stop voices after l or r inside a word"
+          },
+          {
+            "from": "rg",
+            "to": "r",
+            "when": "final",
+            "gloss": "final rg simplifies to r"
+          },
+          {
+            "from": "gh",
+            "to": "",
+            "when": "after_vowel",
+            "gloss": "gh is lost after a vowel"
+          },
+          {
+            "from": "th",
+            "to": "h",
+            "when": "intervocalic",
+            "gloss": "th weakens to h"
+          },
+          {
+            "from": "nd",
+            "to": "n",
+            "when": "always",
+            "gloss": "nd simplifies to n"
+          },
+          {
+            "from": "dh",
+            "to": "",
+            "when": "final",
+            "gloss": "final dh is lost"
+          },
+          {
+            "from": "o",
+            "to": "",
+            "when": "final",
+            "gloss": "final o is lost"
+          },
+          {
+            "from": "u",
+            "to": "",
+            "when": "final",
+            "gloss": "final u is lost"
+          }
+        ]
+      }
     ]
   },
   "vowel_melting": {
     "effectFamily": "softening",
     "direction": "erosion",
     "appliesTo": "descent",
-    "plainDescription": "Adjacent vowels merge; doubled vowels collapse.",
+    "plainDescription": "Touching vowels merge, weak vowels blur to e, and the blurred ones drop out.",
     "why": "The path toward French-like smoothing, where vowel clusters melt into single sounds and endings blur.",
-    "rules": [
-      { "from": "aa", "to": "a", "when": "always", "gloss": "long vowel simplifies" },
-      { "from": "ee", "to": "e", "when": "always", "gloss": "long vowel simplifies" },
-      { "from": "oo", "to": "o", "when": "always", "gloss": "long vowel simplifies" },
-      { "from": "ii", "to": "i", "when": "always", "gloss": "long vowel simplifies" },
-      { "from": "ae", "to": "e", "when": "always", "gloss": "diphthong monophthongises" },
-      { "from": "oe", "to": "e", "when": "always", "gloss": "diphthong monophthongises" },
-      { "from": "ea", "to": "a", "when": "always", "gloss": "vowel cluster melts" },
-      { "from": "ou", "to": "u", "when": "always", "gloss": "vowel cluster melts" },
-      { "from": "eo", "to": "o", "when": "always", "gloss": "vowel cluster melts" }
+    "waves": [
+      {
+        "stage": "early",
+        "plainDescription": "Doubled and touching vowels melt into single ones.",
+        "rules": [
+          {
+            "from": "aa",
+            "to": "a",
+            "when": "always",
+            "gloss": "long a shortens"
+          },
+          {
+            "from": "ee",
+            "to": "e",
+            "when": "always",
+            "gloss": "long e shortens"
+          },
+          {
+            "from": "oo",
+            "to": "o",
+            "when": "always",
+            "gloss": "long o shortens"
+          },
+          {
+            "from": "ii",
+            "to": "i",
+            "when": "always",
+            "gloss": "long i shortens"
+          },
+          {
+            "from": "ae",
+            "to": "e",
+            "when": "always",
+            "gloss": "ae melts to e"
+          },
+          {
+            "from": "oe",
+            "to": "e",
+            "when": "always",
+            "gloss": "oe melts to e"
+          },
+          {
+            "from": "ea",
+            "to": "a",
+            "when": "always",
+            "gloss": "ea melts to a"
+          },
+          {
+            "from": "ou",
+            "to": "u",
+            "when": "always",
+            "gloss": "ou melts to u"
+          },
+          {
+            "from": "eo",
+            "to": "o",
+            "when": "always",
+            "gloss": "eo melts to o"
+          },
+          {
+            "from": "au",
+            "to": "o",
+            "when": "always",
+            "gloss": "au melts to o"
+          },
+          {
+            "from": "ai",
+            "to": "e",
+            "when": "always",
+            "gloss": "ai melts to e"
+          },
+          {
+            "from": "ia",
+            "to": "e",
+            "when": "always",
+            "gloss": "ia melts to e"
+          },
+          {
+            "from": "o",
+            "to": "a",
+            "when": "unstressed",
+            "gloss": "unstressed o opens to a"
+          },
+          {
+            "from": "u",
+            "to": "o",
+            "when": "unstressed",
+            "gloss": "unstressed u opens to o"
+          }
+        ]
+      },
+      {
+        "stage": "middle",
+        "plainDescription": "Weak vowels blur towards a neutral e.",
+        "rules": [
+          {
+            "from": "a",
+            "to": "e",
+            "when": "unstressed",
+            "gloss": "unstressed a blurs to e"
+          },
+          {
+            "from": "i",
+            "to": "e",
+            "when": "unstressed",
+            "gloss": "unstressed i blurs to e"
+          }
+        ]
+      },
+      {
+        "stage": "late",
+        "plainDescription": "The blurred e drops out, and l and r melt into the vowel before them.",
+        "rules": [
+          {
+            "from": "e",
+            "to": "",
+            "when": "unstressed",
+            "after": "VC",
+            "before": "CV",
+            "gloss": "unstressed e drops out between single consonants"
+          },
+          {
+            "from": "l",
+            "to": "u",
+            "when": "always",
+            "after": "V",
+            "before": "C",
+            "gloss": "l melts into the vowel before it when a consonant follows"
+          },
+          {
+            "from": "r",
+            "to": "",
+            "when": "always",
+            "after": "V",
+            "before": "C",
+            "gloss": "r melts into the vowel before it when a consonant follows"
+          },
+          {
+            "from": "e",
+            "to": "",
+            "when": "final",
+            "gloss": "final e is lost"
+          }
+        ]
+      }
     ]
   },
   "syllable_erosion": {
     "effectFamily": "compression",
     "direction": "erosion",
     "appliesTo": "descent",
-    "plainDescription": "Intervocalic h drops, final unstressed vowels fall away, and resulting doubles simplify.",
+    "plainDescription": "Weak vowels, final sounds and crowded clusters fall away, so words keep getting shorter.",
     "why": "The literal 'Ban-hok becomes Bannock' path (rassaku Part III): speakers wear names down toward what is easiest to say. The clearest demonstration of the ease law.",
-    "rules": [
-      { "from": "h", "to": "", "when": "intervocalic", "gloss": "intervocalic h is dropped" },
-      { "from": "e", "to": "", "when": "final", "gloss": "final unstressed vowel apocope" },
-      { "from": "a", "to": "", "when": "final", "gloss": "final unstressed vowel apocope" },
-      { "from": "nn", "to": "n", "when": "always", "gloss": "geminate simplifies after deletion" },
-      { "from": "ll", "to": "l", "when": "always", "gloss": "geminate simplifies after deletion" },
-      { "from": "tt", "to": "t", "when": "always", "gloss": "geminate simplifies after deletion" }
+    "waves": [
+      {
+        "stage": "early",
+        "plainDescription": "The h between vowels drops and final vowels fall away.",
+        "rules": [
+          {
+            "from": "h",
+            "to": "",
+            "when": "intervocalic",
+            "gloss": "h is lost between vowels"
+          },
+          {
+            "from": "e",
+            "to": "",
+            "when": "final",
+            "gloss": "final e is lost"
+          },
+          {
+            "from": "a",
+            "to": "",
+            "when": "final",
+            "gloss": "final a is lost"
+          },
+          {
+            "from": "nn",
+            "to": "n",
+            "when": "always",
+            "gloss": "double n simplifies"
+          },
+          {
+            "from": "ll",
+            "to": "l",
+            "when": "always",
+            "gloss": "double l simplifies"
+          },
+          {
+            "from": "tt",
+            "to": "t",
+            "when": "always",
+            "gloss": "double t simplifies"
+          }
+        ]
+      },
+      {
+        "stage": "middle",
+        "plainDescription": "Weak middle vowels drop and crowded clusters lose a stop.",
+        "rules": [
+          {
+            "from": "V",
+            "to": "",
+            "when": "unstressed",
+            "after": "VC",
+            "before": "CV",
+            "gloss": "unstressed vowels drop out between single consonants"
+          },
+          {
+            "from": "T",
+            "to": "",
+            "when": "always",
+            "after": "C",
+            "before": "C",
+            "gloss": "a voiceless stop is lost when trapped between consonants"
+          },
+          {
+            "from": "o",
+            "to": "",
+            "when": "final",
+            "gloss": "final o is lost"
+          },
+          {
+            "from": "i",
+            "to": "",
+            "when": "final",
+            "gloss": "final i is lost"
+          },
+          {
+            "from": "u",
+            "to": "",
+            "when": "final",
+            "gloss": "final u is lost"
+          }
+        ]
+      },
+      {
+        "stage": "late",
+        "plainDescription": "Final consonants wear off and vowels left at the end start to weaken.",
+        "rules": [
+          {
+            "from": "T",
+            "to": "",
+            "when": "final",
+            "after": "V",
+            "gloss": "a final voiceless stop is lost after a vowel"
+          },
+          {
+            "from": "D",
+            "to": "",
+            "when": "final",
+            "after": "C",
+            "gloss": "a final voiced stop is lost after a consonant"
+          },
+          {
+            "from": "n",
+            "to": "",
+            "when": "final",
+            "after": "V",
+            "gloss": "final n is lost after a vowel"
+          },
+          {
+            "from": "o",
+            "to": "a",
+            "when": "unstressed",
+            "gloss": "unstressed o opens to a"
+          },
+          {
+            "from": "u",
+            "to": "o",
+            "when": "unstressed",
+            "gloss": "unstressed u opens to o"
+          }
+        ]
+      }
     ]
   },
   "vowel_shift": {
     "effectFamily": "vowel-shift",
     "direction": "shift",
     "appliesTo": "descent",
-    "plainDescription": "A push chain: back vowels raise and the long high front vowel diphthongises. Consonants untouched.",
+    "plainDescription": "Vowels rotate through the mouth in a chain that never quite settles. Consonants stay put.",
     "why": "The Great-Vowel-Shift feel. Ordered as a push chain (o>u fires before a>o) so the vowels rotate without merging into each other.",
-    "rules": [
-      { "from": "ii", "to": "ai", "when": "always", "gloss": "long high front vowel diphthongises" },
-      { "from": "o", "to": "u", "when": "always", "gloss": "mid back vowel raises (fires first to clear the slot)" },
-      { "from": "a", "to": "o", "when": "always", "gloss": "low vowel raises into the vacated slot" }
+    "waves": [
+      {
+        "stage": "early",
+        "plainDescription": "Back vowels raise in a push chain.",
+        "rules": [
+          {
+            "from": "ii",
+            "to": "ai",
+            "when": "always",
+            "gloss": "long i breaks into ai"
+          },
+          {
+            "from": "o",
+            "to": "u",
+            "when": "always",
+            "gloss": "o raises to u, clearing the slot"
+          },
+          {
+            "from": "a",
+            "to": "o",
+            "when": "always",
+            "gloss": "a raises into the vacated slot"
+          }
+        ]
+      },
+      {
+        "stage": "middle",
+        "plainDescription": "Front vowels drop into the space a left behind.",
+        "rules": [
+          {
+            "from": "e",
+            "to": "a",
+            "when": "always",
+            "gloss": "e lowers to a"
+          },
+          {
+            "from": "i",
+            "to": "e",
+            "when": "always",
+            "gloss": "i lowers to e"
+          }
+        ]
+      },
+      {
+        "stage": "late",
+        "plainDescription": "The crowded back vowel moves forward, and the rotation can begin again.",
+        "rules": [
+          {
+            "from": "u",
+            "to": "i",
+            "when": "always",
+            "gloss": "u fronts to i"
+          },
+          {
+            "from": "oi",
+            "to": "ei",
+            "when": "always",
+            "gloss": "oi fronts to ei"
+          }
+        ]
+      }
     ]
   },
   "germanic_hardening": {
     "effectFamily": "hardening",
     "direction": "shift",
     "appliesTo": "descent",
-    "plainDescription": "A Grimm-style consonant shift plus final-obstruent devoicing.",
+    "plainDescription": "A first consonant shift, then vowel colouring and lost endings, then a second consonant shift.",
     "why": "The Germanic path: p/t/k become fricatives while b/d/g harden into p/t/k. Ordered so the two waves stay distinct in a single pass.",
-    "rules": [
-      { "from": "p", "to": "f", "when": "always", "gloss": "voiceless stop spirantises (wave 1, fires before b>p)" },
-      { "from": "t", "to": "th", "when": "always", "gloss": "voiceless stop spirantises" },
-      { "from": "k", "to": "h", "when": "always", "gloss": "voiceless stop spirantises" },
-      { "from": "b", "to": "p", "when": "always", "gloss": "voiced stop hardens into the vacated p slot (wave 2)" },
-      { "from": "d", "to": "t", "when": "always", "gloss": "voiced stop hardens" },
-      { "from": "g", "to": "k", "when": "always", "gloss": "voiced stop hardens" },
-      { "from": "v", "to": "f", "when": "final", "gloss": "final obstruent devoices (easier to release)" },
-      { "from": "z", "to": "s", "when": "final", "gloss": "final obstruent devoices" }
+    "waves": [
+      {
+        "stage": "early",
+        "plainDescription": "The first consonant shift: stops become fricatives, and voiced stops harden.",
+        "rules": [
+          {
+            "from": "p",
+            "to": "f",
+            "when": "always",
+            "gloss": "p becomes f, before b fills its slot"
+          },
+          {
+            "from": "t",
+            "to": "th",
+            "when": "always",
+            "gloss": "t becomes th"
+          },
+          {
+            "from": "k",
+            "to": "h",
+            "when": "always",
+            "gloss": "k becomes h"
+          },
+          {
+            "from": "b",
+            "to": "p",
+            "when": "always",
+            "gloss": "b hardens to p"
+          },
+          {
+            "from": "d",
+            "to": "t",
+            "when": "always",
+            "gloss": "d hardens to t"
+          },
+          {
+            "from": "g",
+            "to": "k",
+            "when": "always",
+            "gloss": "g hardens to k"
+          },
+          {
+            "from": "v",
+            "to": "f",
+            "when": "final",
+            "gloss": "final v hardens to f"
+          },
+          {
+            "from": "z",
+            "to": "s",
+            "when": "final",
+            "gloss": "final z hardens to s"
+          }
+        ]
+      },
+      {
+        "stage": "middle",
+        "plainDescription": "Vowels shift towards a following i, s turns to r, and weak final vowels fall.",
+        "rules": [
+          {
+            "from": "a",
+            "to": "e",
+            "when": "always",
+            "before": "C+i",
+            "gloss": "a becomes e when the next syllable has i"
+          },
+          {
+            "from": "o",
+            "to": "e",
+            "when": "always",
+            "before": "C+i",
+            "gloss": "o becomes e when the next syllable has i"
+          },
+          {
+            "from": "s",
+            "to": "r",
+            "when": "intervocalic",
+            "gloss": "s turns to r between vowels"
+          },
+          {
+            "from": "V",
+            "to": "",
+            "when": "final",
+            "after": "C",
+            "gloss": "a weak final vowel is lost after a consonant"
+          }
+        ]
+      },
+      {
+        "stage": "late",
+        "plainDescription": "The second consonant shift, which refills the slots the first one emptied.",
+        "rules": [
+          {
+            "from": "p",
+            "to": "f",
+            "when": "after_vowel",
+            "gloss": "p opens to f after a vowel"
+          },
+          {
+            "from": "t",
+            "to": "s",
+            "when": "after_vowel",
+            "gloss": "t opens to s after a vowel"
+          },
+          {
+            "from": "k",
+            "to": "ch",
+            "when": "after_vowel",
+            "gloss": "k opens to ch after a vowel"
+          },
+          {
+            "from": "th",
+            "to": "d",
+            "when": "always",
+            "gloss": "th hardens to d"
+          },
+          {
+            "from": "f",
+            "to": "v",
+            "when": "intervocalic",
+            "gloss": "f voices between vowels"
+          },
+          {
+            "from": "a",
+            "to": "e",
+            "when": "unstressed",
+            "gloss": "unstressed a blurs to e"
+          }
+        ]
+      }
     ]
   },
   "prestige_exonym": {
@@ -725,13 +1545,49 @@ export const DRIFT_PACKS: Record<string, DriftPack> = {
     "appliesTo": "loanword",
     "plainDescription": "Adapts a foreign name to a borrower who lacks its harder sounds: fricatives plainen, exotic letters simplify, glottal marks drop.",
     "why": "The Confucius mechanic. A donor form is worn to the borrower's simpler phonology as it crosses the contact edge, which is also a readability win. Used by contact edges, not descent chains.",
-    "rules": [
-      { "from": "dh", "to": "d", "when": "always", "gloss": "borrower lacks the soft-th, hears a plain d" },
-      { "from": "gh", "to": "g", "when": "always", "gloss": "borrower lacks the back fricative, hears a plain g" },
-      { "from": "th", "to": "t", "when": "always", "gloss": "borrower flattens th to t" },
-      { "from": "x", "to": "k", "when": "always", "gloss": "borrower reads x as a plain k" },
-      { "from": "'", "to": "", "when": "always", "gloss": "borrower ignores the glottal mark it cannot say" },
-      { "from": "kh", "to": "k", "when": "always", "gloss": "aspirate simplifies" }
+    "waves": [
+      {
+        "stage": "early",
+        "plainDescription": "The borrower's mouth simplifies the sounds it lacks.",
+        "rules": [
+          {
+            "from": "dh",
+            "to": "d",
+            "when": "always",
+            "gloss": "borrower lacks the soft-th, hears a plain d"
+          },
+          {
+            "from": "gh",
+            "to": "g",
+            "when": "always",
+            "gloss": "borrower lacks the back fricative, hears a plain g"
+          },
+          {
+            "from": "th",
+            "to": "t",
+            "when": "always",
+            "gloss": "borrower flattens th to t"
+          },
+          {
+            "from": "x",
+            "to": "k",
+            "when": "always",
+            "gloss": "borrower reads x as a plain k"
+          },
+          {
+            "from": "'",
+            "to": "",
+            "when": "always",
+            "gloss": "borrower ignores the glottal mark it cannot say"
+          },
+          {
+            "from": "kh",
+            "to": "k",
+            "when": "always",
+            "gloss": "aspirate simplifies"
+          }
+        ]
+      }
     ]
   }
 };

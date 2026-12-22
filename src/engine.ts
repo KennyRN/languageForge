@@ -5,12 +5,12 @@
 // the Step 6 gates (lite), and the culture card.
 
 import {
-  PHONETIC_PACKS, SEMANTIC_PACKS, DRIFT_PACKS, DriftPack, SoundChange, DriftWhen, TaggedConcept,
+  PHONETIC_PACKS, SEMANTIC_PACKS, DRIFT_PACKS, DriftPack, DriftStage, SoundChange, DriftWhen, TaggedConcept,
   NAMING_TRADITIONS, NamingTradition, NamingPattern, ToponymicGeneric, ContentPolicy, GenderProfile,
   HouseParticles,
 } from "./data";
 export {
-  DRIFT_PACKS, DriftPack, SoundChange, DriftWhen, TaggedConcept,
+  DRIFT_PACKS, DriftPack, DriftStage, SoundChange, DriftWhen, TaggedConcept,
   NAMING_TRADITIONS, NamingTradition, NamingPattern, ToponymicGeneric, ContentPolicy, GenderProfile,
   HouseParticles,
 };
@@ -93,6 +93,8 @@ export interface Culture {
   generation?: number;     // 0 for root cultures, max(parents' generation)+1 for derived ones
   driftLevel?: DriftLevel; // intensity preset used when deriving/merging from parentIds
   driftPackIds?: string[]; // sound-change pack(s) applied when deriving/merging (lineage display)
+  driftProgress?: Record<string, number>; // per pack: how many rules this line has been through, root to here
+  wear?: number;           // syllables the average root has lost since the proto-language
   soundChanges?: SoundChange[]; // FROZEN at derivation: the exact ordered laws that made this language from its parent(s)
   driftMode?: DriftMode;   // structural operation that produced this culture: family | family-contact
   traditionId?: string;    // key into NAMING_TRADITIONS; undefined = procedural generation
@@ -1642,27 +1644,65 @@ export function reshuffleElements(culture: Culture, salt: string): void {
 
 // ---------------------------------------------------------------- language families & drift
 
-/** How far down a pack's ordered rule list a derivation gets. A rule that is reached applies
- *  to every eligible word; intensity never means a per-word chance. */
+/** How much of the next wave of a pack a derivation goes through. A rule that is reached
+ *  applies to every eligible word; intensity never means a per-word chance. */
 export const DRIFT_PRESETS: Record<DriftLevel, number> = {
   dialect: 0.35,
   sister: 0.65,
   distant: 1,
 };
 
+/** A wave that would touch less of the vocabulary than this runs on into the next one. */
+const MIN_WAVE_SHARE = 0.15;
+
 /** Share of the words a derivation would have changed that keep their old form instead,
  *  flagged as `Root.irregular` (the "ox/oxen" effect). */
 export const IRREGULAR_RATE = 0.03;
 
-// Mood-based default pack for AgeCultureModal / Child-tab aging (Gap 1 point 4: a user who
-// doesn't care still gets a real, sensible result). A taste call, not a structural one.
-export const MOOD_DEFAULT_DRIFT_PACK: Record<Mood, string> = {
-  harsh: "germanic_hardening",
-  soft: "romance_softening",
-  bright: "vowel_shift",
-  grand: "celtic_lenition",
-  exotic: "vowel_melting",
+// ---- the rule language. Mirrored by tools/drift_validator.py; change both together.
+
+// T, D, F and Z line up by position, so "T > D" turns p into b, t into d, k and c into g.
+const SOUND_CLASSES: Record<string, string[]> = {
+  V: ["a", "e", "i", "o", "u"],
+  T: ["p", "t", "k", "c"], D: ["b", "d", "g", "g"],
+  F: ["f", "th", "h", "h"], Z: ["v", "dh", "gh", "gh"],
+  N: ["m", "n"], R: ["l", "r"],
 };
+
+/** Split into sounds: a digraph is one sound, so a rule for t never touches th. */
+const toSounds = (s: string): string[] => s.match(/[tdgkpscw]h|qu|C\+|[^]/g) ?? [];
+const isVowelSound = (s: string | undefined): boolean => s !== undefined && VOWELS.has(s);
+const isConsonantSound = (s: string | undefined): boolean => s !== undefined && !VOWELS.has(s) && s !== "y";
+
+function soundMatches(token: string, sound: string | undefined): boolean {
+  if (sound === undefined) return false;
+  if (token === "C" || token === "C+") return isConsonantSound(sound);
+  return SOUND_CLASSES[token]?.includes(sound) ?? token === sound;
+}
+
+/** Does `pattern` match `sounds` from index `at`, stepping by `dir`? */
+function contextMatches(pattern: string, sounds: string[], at: number, dir: 1 | -1): boolean {
+  const tokens = toSounds(pattern);
+  if (dir < 0) tokens.reverse();
+  let i = at;
+  for (const tok of tokens) {
+    if (!soundMatches(tok, sounds[i])) return false;
+    i += dir;
+    if (tok === "C+") while (isConsonantSound(sounds[i])) i += dir;
+  }
+  return true;
+}
+
+function rewriteSounds(rule: SoundChange, fromTokens: string[], matched: string[]): string[] {
+  const classes = fromTokens.map((t, k) => ({ t, s: matched[k] })).filter(x => x.t === "C" || x.t in SOUND_CLASSES);
+  let nth = 0;
+  return toSounds(rule.to).map(tok => {
+    if (/[1-9]/.test(tok)) return matched[Number(tok) - 1];
+    if (tok !== "C" && !(tok in SOUND_CLASSES)) return tok;
+    const src = classes[nth++];
+    return tok === src.t ? src.s : SOUND_CLASSES[tok][SOUND_CLASSES[src.t].indexOf(src.s)];
+  });
+}
 
 /** Where a form sits in a word. Name elements are fragments: a start element is not
  *  word-final and an ending is not word-initial, so edge rules must not fire there. */
@@ -1674,35 +1714,54 @@ const SLOT_EDGES: Record<Slot, WordEdges> = {
   end: { initial: false, final: true },
 };
 
-/** Apply one SoundChange to every eligible position of a lowercased word. Environments are
- *  read from the word as it stood before the rule. Kept in step with _apply_rule in
- *  tools/drift_validator.py. */
-function applyOneRule(word: string, rule: SoundChange, edges: WordEdges): string {
-  const { from, to, when } = rule;
-  const vowelAt = (i: number) => i >= 0 && i < word.length && VOWELS.has(word[i]);
-  const consonantAt = (i: number) => i >= 0 && i < word.length && !VOWELS.has(word[i]);
-  // approximation: everything after the first vowel counts as unstressed
-  const firstVowel = when === "unstressed" ? [...word].findIndex(c => VOWELS.has(c)) : -1;
+type Stress = Culture["stress"];
+
+/** Which sounds sit outside the stressed syllable. A sound belongs to the last vowel group
+ *  at or before it. For a fragment whose place in the word is unknown, everything that might
+ *  be stressed is treated as stressed. */
+function unstressedSounds(sounds: string[], edges: WordEdges, stress: Stress): boolean[] {
+  let group = -1, inVowel = false;
+  const groups = sounds.map((s, i) => {
+    const v = isVowelSound(s) || (s === "y" && i > 0);
+    if (v && !inVowel) group++;
+    inVowel = v;
+    return Math.max(0, group);
+  });
+  if (stress === "initial") return groups.map(g => !edges.initial || g > 0);
+  const last = Math.max(0, group);
+  if (!edges.final) return groups.map(() => false);
+  return groups.map(g => (last > 0 || !edges.initial) && g !== last - 1);
+}
+
+/** Apply one SoundChange to every eligible position of a lowercased word, left to right.
+ *  The left context is the word as already changed, so two neighbouring vowels cannot both
+ *  drop; the right context is the word as it stood. */
+function applyOneRule(word: string, rule: SoundChange, edges: WordEdges, stress: Stress): string {
+  const sounds = toSounds(word), from = toSounds(rule.from), out: string[] = [];
+  const weak = rule.when === "unstressed" ? unstressedSounds(sounds, edges, stress) : [];
   const eligible = (i: number): boolean => {
-    const after = i + from.length;
-    switch (when) {
+    const next = i + from.length, left = out[out.length - 1], right = sounds[next];
+    if (rule.before && !contextMatches(rule.before, sounds, next, 1)) return false;
+    if (rule.after && !contextMatches(rule.after, out, out.length - 1, -1)) return false;
+    switch (rule.when) {
       case "always": return true;
-      case "intervocalic": return vowelAt(i - 1) && vowelAt(after);
+      case "intervocalic": return isVowelSound(left) && isVowelSound(right);
       case "initial": return edges.initial && i === 0;
-      case "final": return edges.final && after === word.length;
-      case "after_vowel": return vowelAt(i - 1);
-      case "before_vowel": return vowelAt(after);
-      case "after_consonant": return consonantAt(i - 1);
-      case "before_consonant": return consonantAt(after);
-      case "unstressed": return firstVowel >= 0 && i > firstVowel;
+      case "final": return edges.final && next === sounds.length;
+      case "after_vowel": return isVowelSound(left);
+      case "before_vowel": return isVowelSound(right);
+      case "after_consonant": return isConsonantSound(left);
+      case "before_consonant": return isConsonantSound(right);
+      case "unstressed": return weak[i];
     }
   };
-  let out = "";
-  for (let i = 0; i < word.length;) {
-    if (word.startsWith(from, i) && eligible(i)) { out += to; i += from.length; }
-    else out += word[i++];
+  for (let i = 0; i < sounds.length;) {
+    if (from.every((t, k) => soundMatches(t, sounds[i + k])) && eligible(i)) {
+      out.push(...rewriteSounds(rule, from, sounds.slice(i, i + from.length)));
+      i += from.length;
+    } else out.push(sounds[i++]);
   }
-  return out;
+  return out.join("");
 }
 
 /** Phonotactic repair, run after each rule that changed a word. It depends only on the form,
@@ -1713,25 +1772,30 @@ function repairWord(word: string, edges: WordEdges): string {
     .replace(/([cdgkpst])hh+/g, "$1h")                  // t>th beside an h: thh -> th
     .replace(/hh+/g, "h")
     .replace(/fh/g, "f")                                // p>f inside an old ph
-    .replace(/[aeiou]{3,}/g, m => m.slice(0, 2));       // no vowel pile-ups after a deletion
+    .replace(/[aeiou]{3,}/g, m => m.slice(0, 2))        // no vowel pile-ups after a deletion
+    .replace(/((?:[tdgkpscw]h|[^aeiouy]){2})((?:[tdgkpscw]h|[^aeiouy]){2,})/g, "$1e$2"); // no runs of four consonants
   if (edges.final) {
     // a final vowel lost after a cluster leaves an unsayable coda: katr -> kater
-    w = w.replace(/([^aeiouylr])([lr])$/, "$1e$2").replace(/([^aeiouylrmn])([mn])$/, "$1e$2");
+    w = w.replace(/([^aeiouylr])([lr])$/, "$1e$2").replace(/([^aeiouylrmn])([mn])$/, "$1e$2")
+      .replace(/([^aeiouylrmnv])(v|dh|gh)$/, "$1e$2").replace(/lr$/, "ler");
   }
   return w;
 }
 
-function evolveForm(form: string, changes: SoundChange[], edges: WordEdges): string {
+function evolveForm(form: string, changes: SoundChange[], edges: WordEdges, stress: Stress): string {
   const dash = form.startsWith("-");
   const core = form.replace(/^-/, "");
   const hasVowel = (w: string) => /[aeiouy]/.test(w);
   let w = core.toLowerCase();
   for (const rule of changes) {
-    const next = applyOneRule(w, rule, edges);
+    const next = applyOneRule(w, rule, edges, stress);
     if (next === w) continue;
-    // A change never strips a word of its last vowel (the minimal-word limit).
+    // The minimal-word limit: a change never strips a word of its last vowel, and never
+    // wears a whole word below three letters.
     if (next.length === 0 || (hasVowel(w) && !hasVowel(next))) continue;
-    w = repairWord(next, edges);
+    const repaired = repairWord(next, edges);
+    if (edges.initial && edges.final && repaired.length < Math.min(3, w.length)) continue;
+    w = repaired;
   }
   if (/^[A-Z]/.test(core)) w = cap(w);
   return dash ? "-" + w : w;
@@ -1739,40 +1803,102 @@ function evolveForm(form: string, changes: SoundChange[], edges: WordEdges): str
 
 /** Carry any word through an ordered list of sound changes, usually a culture's frozen
  *  `soundChanges`. Pure and regular: the same form always has the same outcome. A leading
- *  "-" marks an ending, so word-initial rules skip it. */
-export function evolveWord(form: string, changes: SoundChange[]): string {
-  return evolveForm(form, changes, form.startsWith("-") ? SLOT_EDGES.end : WHOLE_WORD);
+ *  "-" marks an ending, so word-initial rules skip it. Pass the language's `stress`. */
+export function evolveWord(form: string, changes: SoundChange[], stress: Stress = "initial"): string {
+  return evolveForm(form, changes, form.startsWith("-") ? SLOT_EDGES.end : WHOLE_WORD, stress);
 }
 
-function evolveElements(elements: ElementSet, changes: SoundChange[]): ElementSet {
-  const run = (slot: Slot) => elements[slot].map(el => evolveForm(el, changes, SLOT_EDGES[slot]));
+function evolveElements(elements: ElementSet, changes: SoundChange[], stress: Stress): ElementSet {
+  const run = (slot: Slot) => elements[slot].map(el => evolveForm(el, changes, SLOT_EDGES[slot], stress));
   return { start: run("start"), middle: run("middle"), end: run("end") };
 }
 
-/** Decide, once per derivation, which sound changes happen. Each pack contributes its rules
- *  in order up to a cut-off set by `share`. The cut-off counts only rules that alter this
- *  vocabulary, so a light drift is not spent on changes the language has no sounds for. */
-function resolveSoundChanges(roots: Root[], elements: ElementSet, packs: DriftPack[], share: number): SoundChange[] {
-  let words = roots.map(r => r.form);
-  let els = elements;
-  const out: SoundChange[] = [];
-  for (const pack of packs) {
-    const live: number[] = [];
-    let w = words, e = els;
-    pack.rules.forEach((rule, i) => {
-      const nextW = w.map(x => evolveWord(x, [rule])), nextE = evolveElements(e, [rule]);
-      if (nextW.some((x, k) => x !== w[k]) || JSON.stringify(nextE) !== JSON.stringify(e)) live.push(i);
-      w = nextW; e = nextE;
-    });
-    const cut = share >= 1 ? pack.rules.length
-      : live.length ? live[Math.ceil(share * live.length) - 1] + 1
-      : Math.ceil(share * pack.rules.length);
-    const chosen = pack.rules.slice(0, cut).map(r => ({ ...r }));
-    words = words.map(x => evolveWord(x, chosen));
-    els = evolveElements(els, chosen);
-    out.push(...chosen);
+interface Drift { changes: SoundChange[]; progress: Record<string, number>; }
+
+const shareChanged = (before: string[], after: string[]): number =>
+  before.length ? after.filter((w, i) => w !== before[i]).length / before.length : 0;
+
+/** Decide, once per derivation, which sound changes happen. Each pack picks up where this
+ *  line left off (`progress`) and offers its next wave's worth of rules, cycling back to the
+ *  early wave after the late one. `share` cuts that short: the derivation stops at the rule
+ *  that brings it to that share of the words the whole stretch would have changed. */
+function resolveSoundChanges(
+  source: { roots: Root[]; stress: Stress; driftProgress?: Record<string, number> },
+  packIds: string[], share: number,
+): Drift {
+  const { stress } = source;
+  let words = source.roots.map(r => r.form);
+  const changes: SoundChange[] = [];
+  const progress = { ...source.driftProgress };
+  for (const id of packIds) {
+    const pack = DRIFT_PACKS[id];
+    if (!pack) continue;
+    const all = pack.waves.flatMap(w => w.rules);
+    const start = progress[id] ?? 0;
+    const waveEnds = pack.waves.map((_, k) => pack.waves.slice(0, k + 1).reduce((n, w) => n + w.rules.length, 0));
+    const offered: SoundChange[] = [];
+    const changedBy: number[] = [];
+    let w = words;
+    for (let k = 0; k < all.length; k++) {
+      const at = (start + k) % all.length;
+      // stop at the end of a wave once this derivation has something to show for itself
+      if (k > 0 && (at === 0 || waveEnds.includes(at)) && shareChanged(words, w) >= MIN_WAVE_SHARE) break;
+      const rule = all[at];
+      offered.push({ ...rule });
+      w = w.map(x => evolveWord(x, [rule], stress));
+      changedBy.push(shareChanged(words, w));
+    }
+    const target = share * changedBy[changedBy.length - 1];
+    const cut = share >= 1 ? offered.length
+      : target > 0 ? changedBy.findIndex(c => c >= target) + 1
+      : Math.ceil(share * offered.length);
+    const chosen = offered.slice(0, cut);
+    words = words.map(x => evolveWord(x, chosen, stress));
+    changes.push(...chosen);
+    progress[id] = start + cut;
   }
-  return out;
+  return { changes, progress };
+}
+
+export interface DriftForecast { packId: string; share: number; stage: DriftStage; stageDescription: string; }
+
+/** What a pack would do to this language next: the share of its words that would change, and
+ *  which wave the line has reached. */
+export function forecastDrift(culture: Culture, packIds: string | string[], level: DriftLevel): DriftForecast {
+  const ids = typeof packIds === "string" ? [packIds] : packIds;
+  const { changes } = resolveSoundChanges(culture, ids, DRIFT_PRESETS[level]);
+  const forms = culture.roots.map(r => r.form);
+  const waves = DRIFT_PACKS[ids[0]].waves;
+  let at = (culture.driftProgress?.[ids[0]] ?? 0) % waves.reduce((n, w) => n + w.rules.length, 0);
+  const wave = waves.find(w => (at -= w.rules.length) < 0)!;
+  return {
+    packId: ids[0], share: shareChanged(forms, forms.map(f => evolveWord(f, changes, culture.stress))),
+    stage: wave.stage, stageDescription: wave.plainDescription,
+  };
+}
+
+/** The descent pack to offer first: the one whose effect on this vocabulary comes closest to
+ *  changing half of it, so the daughter is clearly different and clearly related. */
+export function suggestDriftPack(culture: Culture, level: DriftLevel = "sister"): string {
+  const miss = (id: string) => Math.abs(forecastDrift(culture, id, level).share - 0.5);
+  return Object.keys(DRIFT_PACKS).filter(id => DRIFT_PACKS[id].appliesTo === "descent")
+    .map(id => ({ id, d: miss(id) })).sort((a, b) => a.d - b.d)[0].id;
+}
+
+/** Wearing words down ages the whole language: each half syllable the average root has lost
+ *  since the proto-language moves the register a step towards modern and shortens names. */
+const WEAR_STEP = 0.5;
+function wearDown(culture: Culture, before: Root[], priorWear: number): void {
+  const mean = (roots: Root[]) => roots.reduce((n, r) => n + syllabify(r.form).length, 0) / Math.max(1, roots.length);
+  const wear = priorWear + mean(before) - mean(culture.roots.slice(0, before.length));
+  culture.wear = wear;
+  const steps = Math.floor(Math.max(0, wear) / WEAR_STEP) - Math.floor(Math.max(0, priorWear) / WEAR_STEP);
+  for (let i = 0; i < steps; i++) {
+    const [lo, hi] = culture.syllableRange;
+    culture.syllableRange = [Math.max(2, lo - 1), Math.max(3, hi - 1)];
+    culture.register = culture.register === "ancient" ? "balanced" : "modern";
+    culture.middleChance = Math.max(0.3, culture.middleChance - 0.2);
+  }
 }
 
 // Gap 6 — spelling mode, consumed wherever a Root's form gets drifted. "etymological" skips
@@ -1786,12 +1912,12 @@ export type SpellingMode = "etymological" | "phonetic";
 /** Evolve a vocabulary. Words are regular except for a small seeded share that would have
  *  changed but keep the old form; those carry `irregular`. The flag belongs to one step of
  *  the tree, so it is never inherited. `recipe` seeds the choice of exceptions. */
-function evolveRoots(roots: Root[], changes: SoundChange[], recipe: string, spellingMode: SpellingMode): Root[] {
+function evolveRoots(roots: Root[], changes: SoundChange[], stress: Stress, recipe: string, spellingMode: SpellingMode): Root[] {
   return roots.map(r => {
     const root: Root = { ...r };
     delete root.irregular;
     if (spellingMode === "etymological" && r.origin.includes("+")) return root;
-    const regular = evolveWord(r.form, changes);
+    const regular = evolveWord(r.form, changes, stress);
     if (regular === r.form) return root;
     if (rngFrom(`${recipe}::irregular::${r.meaning}::${r.form}`)() < IRREGULAR_RATE) root.irregular = { expected: regular };
     else root.form = regular;
@@ -1806,10 +1932,10 @@ function recipeKey(parents: Culture[], packIds: string[], level: DriftLevel): st
 }
 
 /** A daughter keeps her parent's name classes, custom ones included, with evolved endings. */
-function evolveClasses(classes: NameClass[], changes: SoundChange[]): NameClass[] {
+function evolveClasses(classes: NameClass[], changes: SoundChange[], stress: Stress): NameClass[] {
   return classes.map(c => ({
     ...c,
-    ...(c.endings ? { endings: [...new Set(c.endings.map(e => evolveForm(e, changes, SLOT_EDGES.end)))] } : {}),
+    ...(c.endings ? { endings: [...new Set(c.endings.map(e => evolveForm(e, changes, SLOT_EDGES.end, stress)))] } : {}),
     ...(c.rootPolicy ? { rootPolicy: {
       ...c.rootPolicy,
       include: [...c.rootPolicy.include],
@@ -1864,12 +1990,11 @@ export function deriveCulture(
   overrides: { environment?: string; packs?: string[] } = {},
   spellingMode: SpellingMode = "phonetic",
 ): Culture {
-  const packs = driftPackIds.map(id => DRIFT_PACKS[id]).filter((p): p is DriftPack => !!p);
   const seed = `${name}::from::${parent.id}::${Date.now().toString(36)}`;
 
-  const soundChanges = resolveSoundChanges(parent.roots, parent.elements, packs, DRIFT_PRESETS[driftLevel]);
-  const elements = evolveElements(parent.elements, soundChanges);
-  const roots = evolveRoots(parent.roots, soundChanges, recipeKey([parent], driftPackIds, driftLevel), spellingMode)
+  const { changes: soundChanges, progress } = resolveSoundChanges(parent, driftPackIds, DRIFT_PRESETS[driftLevel]);
+  const elements = evolveElements(parent.elements, soundChanges, parent.stress);
+  const roots = evolveRoots(parent.roots, soundChanges, parent.stress, recipeKey([parent], driftPackIds, driftLevel), spellingMode)
     .map((r, i) => ({ ...r, etyma: [{ cultureId: parent.id, form: parent.roots[i].form }] }));
 
   const culture: Culture = {
@@ -1894,15 +2019,17 @@ export function deriveCulture(
     driftLevel,
     driftPackIds,
     soundChanges,
+    driftProgress: progress,
     driftMode: "family",
   };
+  wearDown(culture, parent.roots, parent.wear ?? 0);
   if (parent.traditionId) culture.traditionId = parent.traditionId;
 
   if (overrides.packs?.length) {
     applySemanticPacks(culture, [...new Set([...culture.appliedPacks, ...overrides.packs])]);
   }
   if (parent.classes?.length) {
-    culture.classes = evolveClasses(parent.classes, soundChanges);
+    culture.classes = evolveClasses(parent.classes, soundChanges, parent.stress);
     culture.gendered = parent.gendered;
   } else seedGenderClasses(culture);
   refreshSamples(culture);
@@ -1923,7 +2050,6 @@ export function mergeCultures(
   spellingMode: SpellingMode = "phonetic",
 ): Culture {
   if (parents.length < 2) throw new Error("mergeCultures requires at least two parents");
-  const packs = driftPackIds.map(id => DRIFT_PACKS[id]).filter((p): p is DriftPack => !!p);
 
   const seed = `${name}::merge::${parents.map(p => p.id).join("+")}::${Date.now().toString(36)}`;
   const recipe = recipeKey(parents, driftPackIds, driftLevel);
@@ -2023,10 +2149,15 @@ export function mergeCultures(
   if (inheritedTradition) culture.traditionId = inheritedTradition;
 
   // Half strength: a light settling after contact, not a full descent.
-  const soundChanges = resolveSoundChanges(culture.roots, culture.elements, packs, DRIFT_PRESETS[driftLevel] * 0.5);
+  const reached: Record<string, number> = {};
+  for (const p of parents) for (const [id, n] of Object.entries(p.driftProgress ?? {})) reached[id] = Math.max(reached[id] ?? 0, n);
+  const { changes: soundChanges, progress } = resolveSoundChanges({ ...culture, driftProgress: reached }, driftPackIds, DRIFT_PRESETS[driftLevel] * 0.5);
+  const beforeSettling = culture.roots;
   culture.soundChanges = soundChanges;
-  culture.elements = evolveElements(culture.elements, soundChanges);
-  culture.roots = evolveRoots(culture.roots, soundChanges, recipe, spellingMode);
+  culture.driftProgress = progress;
+  culture.elements = evolveElements(culture.elements, soundChanges, culture.stress);
+  culture.roots = evolveRoots(culture.roots, soundChanges, culture.stress, recipe, spellingMode);
+  wearDown(culture, beforeSettling, parents.reduce((n, p) => n + (p.wear ?? 0), 0) / parents.length);
 
   if (overrides.packs?.length) {
     applySemanticPacks(culture, [...new Set([...culture.appliedPacks, ...overrides.packs])]);
@@ -2058,11 +2189,10 @@ export function ageCulture(
   category: Category = "personal",
   spellingMode: SpellingMode = "phonetic",
 ): AgedSnapshot {
-  const pack = DRIFT_PACKS[packId];
-  if (!pack) throw new Error(`ageCulture: unknown drift pack '${packId}'`);
-  const soundChanges = resolveSoundChanges(culture.roots, culture.elements, [pack], DRIFT_PRESETS[driftLevel]);
-  const modernElements = evolveElements(culture.elements, soundChanges);
-  const modernRoots = evolveRoots(culture.roots, soundChanges, recipeKey([culture], [packId], driftLevel), spellingMode);
+  if (!DRIFT_PACKS[packId]) throw new Error(`ageCulture: unknown drift pack '${packId}'`);
+  const { changes: soundChanges } = resolveSoundChanges(culture, [packId], DRIFT_PRESETS[driftLevel]);
+  const modernElements = evolveElements(culture.elements, soundChanges, culture.stress);
+  const modernRoots = evolveRoots(culture.roots, soundChanges, culture.stress, recipeKey([culture], [packId], driftLevel), spellingMode);
   // Ephemeral view-only object — never assigned an id, never persisted, thrown away
   // after this call. culture.roots/elements themselves are never written to.
   const modernView: Culture = { ...culture, elements: modernElements, roots: modernRoots };
@@ -2169,11 +2299,11 @@ export function previewContactEdge(donor: Culture, borrower: Culture, edge: Cont
   const count = Math.max(1, Math.round(edge.strength * pool.length));
   const chosen = sample(rng, pool, Math.min(count, pool.length));
 
-  const reshapePack = DRIFT_PACKS.prestige_exonym;
+  const reshaping = DRIFT_PACKS.prestige_exonym.waves.flatMap(w => w.rules);
   const existingForms = borrower.roots.map(r => r.form.toLowerCase());
   const loanedRoots: Root[] = [];
   for (const donorRoot of chosen) {
-    const reshaped = evolveWord(donorRoot.form, reshapePack.rules);
+    const reshaped = evolveWord(donorRoot.form, reshaping, borrower.stress);
     if (!legalOnset(reshaped)) continue;
     if (existingForms.some(f => levenshtein(reshaped.toLowerCase(), f) < 2)) continue;
     existingForms.push(reshaped.toLowerCase());
@@ -2418,6 +2548,7 @@ const WHEN_TEXT: Record<DriftWhen, string> = {
 };
 
 function describeSoundChange(c: SoundChange): string {
+  if (c.before || c.after || /[A-Z1-9]/.test(c.from + c.to)) return c.gloss;
   return `${c.to ? `${c.from} > ${c.to}` : `${c.from} is lost`} ${WHEN_TEXT[c.when]}`;
 }
 
