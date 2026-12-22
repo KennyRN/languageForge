@@ -59,7 +59,7 @@ test("a later stage ends the earlier one; a branch does not", () => {
   const page = renderLanguagePage(p, [p, branch, stage], undefined, world);
   assert.match(page, /Became: \[\[Stage/);
   assert.match(page, /Descendants: \[\[Branch/);
-  assert.match(page, /Spoken: 0 to 600 \(Old to Middle age\), no longer spoken\./);
+  assert.match(page, /Spoken: 0 to 600 \(Old to Middle\), no longer spoken\./);
   assert.match(renderLanguagePage(stage, [p, branch, stage], undefined, world), /Grew out of: \[\[Proto/);
 });
 

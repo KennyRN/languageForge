@@ -4556,7 +4556,7 @@ function periodText(culture, world) {
   let text = to === void 0 ? `from ${from}` : `${from} to ${to}`;
   if (world) {
     const a = ageAt(world, from), b = ageAt(world, to != null ? to : world.now);
-    if (a || b) text += ` (${a && b && a !== b ? `${a} to ${b} age` : `${a || b} age`})`;
+    if (a || b) text += ` (${a && b && a !== b ? `${a} to ${b}` : a || b})`;
   }
   return fate ? `${text}, ${fate}` : text;
 }
@@ -4753,9 +4753,8 @@ function hasHeading(text, heading) {
 }
 function extractDescriptionFromPage(body) {
   if (!body) return "";
-  const m = body.match(/## Description\s*\n([\s\S]*?)(?=\n## |\n<!-- lf:managed:start -->|$)/);
-  if (!m) return "";
-  return m[1].replace(/\s+$/, "").replace(/^\s+/, "");
+  const after = body.split(/^## Description[^\S\n]*$/m)[1];
+  return after ? after.split(/^## |^<!-- lf:managed:start -->/m)[0].trim() : "";
 }
 var WHEN_TEXT = {
   always: "everywhere",
@@ -5672,7 +5671,7 @@ function renderFamilyTreeView(parent, cultures, world, onSelect) {
   });
   for (const b of (_a = timeline == null ? void 0 : timeline.bars) != null ? _a : []) {
     const status = (_c = (_b = byId.get(b.id)) == null ? void 0 : _b.status) != null ? _c : "living";
-    svg.createSvg("line", { cls: `lf-tree-life is-${status}`, attr: { x1: b.x, y1: b.top, x2: b.x, y2: b.bottom } });
+    svg.createSvg("line", { cls: ["lf-tree-life", `is-${status}`], attr: { x1: b.x, y1: b.top, x2: b.x, y2: b.bottom } });
   }
   const edgesByChild = /* @__PURE__ */ new Map();
   for (const e of layout.edges) {
@@ -6217,6 +6216,8 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
     this.contactDomains = /* @__PURE__ */ new Set();
     this.contactPreview = null;
     this.contactPendingEdge = null;
+    this.panes = null;
+    this.renderedTab = null;
     this.plugin = plugin;
     this.tab = initialTab;
     this.childMode = initialChildMode;
@@ -6245,7 +6246,9 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
     this.render();
   }
   render() {
+    var _a, _b;
     const { contentEl } = this;
+    const scroll = this.renderedTab === this.tab ? (_b = (_a = this.panes) == null ? void 0 : _a.scrollTop) != null ? _b : 0 : 0;
     contentEl.empty();
     contentEl.addClass("languageforge-modal");
     contentEl.createEl("h2", { text: "Languages", cls: "lf-modal-title" });
@@ -6277,6 +6280,9 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
       footer.remove();
       void this.renderEditTab(panes);
     }
+    this.panes = panes;
+    this.renderedTab = this.tab;
+    panes.scrollTop = scroll;
   }
   renderNewTab(parent, footer) {
     parent.createEl("p", {
@@ -6822,7 +6828,7 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
     });
     buttons.addButton((b) => {
       b.setButtonText(this.historyPlan ? "Propose another" : "Propose a history").onClick(() => {
-        var _a2, _b;
+        var _a2, _b, _c, _d;
         const start = (_b = (_a2 = proto.period) == null ? void 0 : _a2.from) != null ? _b : parseYear(this.historyStart);
         if (start === null) {
           new import_obsidian.Notice("Give the starting year as a whole number, such as -2000.");
@@ -6842,6 +6848,7 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
         }, this.plugin.data.world);
         this.historyEditing = null;
         this.render();
+        (_d = (_c = this.panes) == null ? void 0 : _c.querySelector(".lf-history-heading")) == null ? void 0 : _d.scrollIntoView();
       });
       if (!this.historyPlan) b.setCta();
     });
@@ -6869,7 +6876,7 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
   renderHistoryPlan(parent, proto, plan, taken) {
     var _a, _b;
     const { world } = this.plugin.data;
-    new import_obsidian.Setting(parent).setName("Proposed history").setHeading();
+    new import_obsidian.Setting(parent).setName("Proposed history").setHeading().setClass("lf-history-heading");
     const problems = checkPlan(proto, plan, world, taken);
     for (const p of problems) parent.createEl("p", { text: p.problem, cls: "lf-hint lf-problem" });
     const shown = (_b = (_a = proto.roots.map((r, i) => ({ r, i })).filter((x) => x.r.form.length >= 5).sort((a, b) => b.r.weight - a.r.weight)[0]) == null ? void 0 : _a.i) != null ? _b : 0;
@@ -7665,6 +7672,8 @@ var AgeCultureModal = class extends import_obsidian.Modal {
     this.driftLevel = "sister";
     this.spellingMode = "phonetic";
     this.snapshot = null;
+    /** The settings the preview was made with, so that keeping it keeps what was shown. */
+    this.previewed = null;
     this.rate = "normal";
     this.stageName = "";
     this.plugin = plugin;
@@ -7679,12 +7688,9 @@ var AgeCultureModal = class extends import_obsidian.Modal {
   /** Save what the preview shows as a later stage of this language. */
   saveStage() {
     var _a;
+    if (!this.previewed) return;
     const { world, cultures } = this.plugin.data;
-    const from = this.culture.period ? parseYear(this.from) : void 0;
-    if (from === null) {
-      new import_obsidian.Notice("Give the year as a whole number, such as 450 or -1200.");
-      return;
-    }
+    const { from } = this.previewed;
     const problem = (_a = from !== void 0 ? checkDates({ from }, world, [this.culture]) : null) != null ? _a : checkStage(this.culture, from, this.plugin.childrenOf(this.culture));
     if (problem) {
       new import_obsidian.Notice(problem);
@@ -7696,15 +7702,7 @@ var AgeCultureModal = class extends import_obsidian.Modal {
       new import_obsidian.Notice("A culture with that name already exists.");
       return;
     }
-    const stage = deriveInTime(this.culture, {
-      name,
-      relation: "stage",
-      from,
-      rate: this.rate,
-      drift: this.driftLevel,
-      packIds: [this.packId],
-      spelling: this.spellingMode
-    });
+    const stage = deriveInTime(this.culture, { ...this.previewed, name, relation: "stage" });
     this.close();
     new CultureCardModal(this.app, this.plugin, stage, true).open();
   }
@@ -7758,6 +7756,17 @@ var AgeCultureModal = class extends import_obsidian.Modal {
       d.setValue(this.spellingMode).onChange((v) => this.spellingMode = v);
     });
     new import_obsidian.Setting(contentEl).addButton((b) => b.setButtonText("Preview").setCta().onClick(() => {
+      const from = this.culture.period ? parseYear(this.from) : void 0;
+      if (from === null) {
+        new import_obsidian.Notice("Give the year as a whole number, such as 450 or -1200.");
+        return;
+      }
+      const problem = from !== void 0 ? checkDates({ from }, this.plugin.data.world, [this.culture]) : null;
+      if (problem) {
+        new import_obsidian.Notice(problem);
+        return;
+      }
+      this.previewed = { from, rate: this.rate, drift: this.driftLevel, packIds: [this.packId], spelling: this.spellingMode };
       this.snapshot = ageCulture(this.culture, this.packId, this.amount(), "personal", this.spellingMode);
       this.render();
     }));

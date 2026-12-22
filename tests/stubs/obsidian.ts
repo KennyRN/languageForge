@@ -21,7 +21,11 @@ export class FakeEl {
   dataset: Record<string, string> = {};
   constructor(tag = "div", text = "") { this.tag = tag; this.text = text; }
   createEl(tag: string, opts?: { text?: string }) { const e = new FakeEl(tag, opts?.text ?? ""); this.children.push(e); return e; }
-  createSvg(tag: string) { return this.createEl(tag); }
+  /** Like the real one, which hands `cls` straight to classList.add. */
+  createSvg(tag: string, opts?: { cls?: string | string[] }) {
+    for (const c of [opts?.cls ?? []].flat()) if (/\s/.test(c)) throw new Error(`createSvg: "${c}" is not one class name`);
+    return this.createEl(tag);
+  }
   createDiv(opts?: { text?: string }) { return this.createEl("div", opts); }
   createSpan(opts?: { text?: string }) { return this.createEl("span", opts); }
   empty() { this.children = []; }

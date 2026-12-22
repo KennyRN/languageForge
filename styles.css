@@ -303,6 +303,9 @@
   overflow: hidden;
   box-sizing: border-box;
 }
+.modal.lf-languages-modal.lf-family-tree-modal {
+  width: min(1100px, 92vw);
+}
 .modal.lf-languages-modal .modal-content {
   display: flex;
   flex-direction: column;

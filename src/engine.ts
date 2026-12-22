@@ -2379,7 +2379,7 @@ export function ageAt(world: World, year: number): string {
   return world.ages.filter(a => a.from <= year).sort((a, b) => b.from - a.from)[0]?.label ?? "";
 }
 
-/** "250 to 900 (Old to Middle age), no longer spoken". Empty for an undated language. */
+/** "250 to 900 (Old to Middle), no longer spoken". Empty for an undated language. */
 export function periodText(culture: Culture, world?: World): string {
   const status = culture.status ?? "living";
   const fate = status === "dead" ? "no longer spoken" : status === "liturgical" ? "now only liturgical" : "";
@@ -2388,7 +2388,7 @@ export function periodText(culture: Culture, world?: World): string {
   let text = to === undefined ? `from ${from}` : `${from} to ${to}`;
   if (world) {
     const a = ageAt(world, from), b = ageAt(world, to ?? world.now);
-    if (a || b) text += ` (${a && b && a !== b ? `${a} to ${b} age` : `${a || b} age`})`;
+    if (a || b) text += ` (${a && b && a !== b ? `${a} to ${b}` : a || b})`;
   }
   return fate ? `${text}, ${fate}` : text;
 }
@@ -2607,9 +2607,8 @@ function hasHeading(text: string, heading: string): boolean {
 /** Pull user Description prose from a language page body (between ## Description and the next heading / managed block). */
 export function extractDescriptionFromPage(body: string | undefined | null): string {
   if (!body) return "";
-  const m = body.match(/## Description\s*\n([\s\S]*?)(?=\n## |\n<!-- lf:managed:start -->|$)/);
-  if (!m) return "";
-  return m[1].replace(/\s+$/, "").replace(/^\s+/, "");
+  const after = body.split(/^## Description[^\S\n]*$/m)[1];
+  return after ? after.split(/^## |^<!-- lf:managed:start -->/m)[0].trim() : "";
 }
 
 const WHEN_TEXT: Record<DriftWhen, string> = {

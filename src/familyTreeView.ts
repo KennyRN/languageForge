@@ -585,7 +585,7 @@ export function renderFamilyTreeView(
 
   for (const b of timeline?.bars ?? []) {
     const status = byId.get(b.id)?.status ?? "living";
-    svg.createSvg("line", { cls: `lf-tree-life is-${status}`, attr: { x1: b.x, y1: b.top, x2: b.x, y2: b.bottom } });
+    svg.createSvg("line", { cls: ["lf-tree-life", `is-${status}`], attr: { x1: b.x, y1: b.top, x2: b.x, y2: b.bottom } });
   }
 
   const edgesByChild = new Map<string, SVGLineElement[]>();

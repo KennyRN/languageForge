@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   seedCulture, generateBatch, deriveCulture, mergeCultures, resolvePlaceSourceCulture,
-  generateTraditionBatch, NAMING_TRADITIONS, renderLanguagePage, syllabify,
+  generateTraditionBatch, NAMING_TRADITIONS, renderLanguagePage, extractDescriptionFromPage, syllabify,
 } from "../src/core";
 import { MOODS, pinClock, proto } from "./helpers";
 
@@ -106,4 +106,13 @@ test("the language page keeps user prose outside the managed block", () => {
   const page = renderLanguagePage(c);
   assert.ok(page.includes("lf:managed:start") && page.includes("lf-id:") && page.includes("## Notes"));
   assert.ok(renderLanguagePage(c, [], page + "\nMy private lore.\n").includes("My private lore."));
+});
+
+test("an empty description reads as empty, not as the page's own markup", () => {
+  const c = proto("harsh", "desc");
+  const page = renderLanguagePage(c, [c]);
+  assert.equal(extractDescriptionFromPage(page), "");
+  const written = page.replace("## Description\n", "## Description\nSpoken in the hills.\n\n### Notes\nOld.\n");
+  assert.equal(extractDescriptionFromPage(written), "Spoken in the hills.\n\n### Notes\nOld.");
+  assert.match(renderLanguagePage(c, [c], written), /Spoken in the hills\./);
 });

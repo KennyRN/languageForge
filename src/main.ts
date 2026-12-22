@@ -19,7 +19,7 @@ import {
   DriftAmount, LanguageStatus, World, mintLanguageName, periodText,
 } from "./engine";
 import {
-  ChangeRate, HistoryNode, HistoryPlan, buildHistory, checkDates, checkPlan, checkStage, checkWorld, closeForStage,
+  ChangeRate, DatedDerivation, HistoryNode, HistoryPlan, buildHistory, checkDates, checkPlan, checkStage, checkWorld, closeForStage,
   defaultWorld, deriveInTime, driftFor, formatAges, parseAges, parseYear, proposeHistory, removeFromPlan,
   removeLanguage, suggestStageName, withDescendants,
 } from "./history";
@@ -610,8 +610,13 @@ class CreateLanguageModal extends Modal {
     this.render();
   }
 
+  private panes: HTMLElement | null = null;
+  private renderedTab: CreateLangTab | null = null;
+
   render() {
     const { contentEl } = this;
+    // Redrawing the same tab must not throw the reader back to the top of it.
+    const scroll = this.renderedTab === this.tab ? this.panes?.scrollTop ?? 0 : 0;
     contentEl.empty();
     contentEl.addClass("languageforge-modal");
     contentEl.createEl("h2", { text: "Languages", cls: "lf-modal-title" });
@@ -645,6 +650,9 @@ class CreateLanguageModal extends Modal {
       footer.remove();
       void this.renderEditTab(panes);
     }
+    this.panes = panes;
+    this.renderedTab = this.tab;
+    panes.scrollTop = scroll;
   }
 
   renderNewTab(parent: HTMLElement, footer: HTMLElement) {
@@ -1243,6 +1251,7 @@ class CreateLanguageModal extends Modal {
         }, this.plugin.data.world);
         this.historyEditing = null;
         this.render();
+        this.panes?.querySelector(".lf-history-heading")?.scrollIntoView();
       });
       if (!this.historyPlan) b.setCta();
     });
@@ -1269,7 +1278,7 @@ class CreateLanguageModal extends Modal {
   /** The proposed family as an indented list. One word is followed through every language. */
   renderHistoryPlan(parent: HTMLElement, proto: Culture, plan: HistoryPlan, taken: string[]) {
     const { world } = this.plugin.data;
-    new Setting(parent).setName("Proposed history").setHeading();
+    new Setting(parent).setName("Proposed history").setHeading().setClass("lf-history-heading");
     const problems = checkPlan(proto, plan, world, taken);
     for (const p of problems) parent.createEl("p", { text: p.problem, cls: "lf-hint lf-problem" });
 
@@ -2161,6 +2170,8 @@ class AgeCultureModal extends Modal {
   driftLevel: DriftLevel = "sister";
   spellingMode: SpellingMode = "phonetic";
   snapshot: AgedSnapshot | null = null;
+  /** The settings the preview was made with, so that keeping it keeps what was shown. */
+  private previewed: Pick<DatedDerivation, "from" | "rate" | "drift" | "packIds" | "spelling"> | null = null;
   from: string;
   rate: ChangeRate = "normal";
   stageName = "";
@@ -2179,18 +2190,16 @@ class AgeCultureModal extends Modal {
 
   /** Save what the preview shows as a later stage of this language. */
   private saveStage() {
+    if (!this.previewed) return;
     const { world, cultures } = this.plugin.data;
-    const from = this.culture.period ? parseYear(this.from) : undefined;
-    if (from === null) { new Notice("Give the year as a whole number, such as 450 or -1200."); return; }
+    const { from } = this.previewed;
     const problem = (from !== undefined ? checkDates({ from }, world, [this.culture]) : null)
       ?? checkStage(this.culture, from, this.plugin.childrenOf(this.culture));
     if (problem) { new Notice(problem); return; }
     const taken = cultures.map(c => c.name);
     const name = this.stageName.trim() || suggestStageName(this.culture, world, taken, from);
     if (taken.some(n => n.toLowerCase() === name.toLowerCase())) { new Notice("A culture with that name already exists."); return; }
-    const stage = deriveInTime(this.culture, {
-      name, relation: "stage", from, rate: this.rate, drift: this.driftLevel, packIds: [this.packId], spelling: this.spellingMode,
-    });
+    const stage = deriveInTime(this.culture, { ...this.previewed, name, relation: "stage" });
     this.close();
     new CultureCardModal(this.app, this.plugin, stage, true).open();
   }
@@ -2244,6 +2253,11 @@ class AgeCultureModal extends Modal {
       });
 
     new Setting(contentEl).addButton(b => b.setButtonText("Preview").setCta().onClick(() => {
+      const from = this.culture.period ? parseYear(this.from) : undefined;
+      if (from === null) { new Notice("Give the year as a whole number, such as 450 or -1200."); return; }
+      const problem = from !== undefined ? checkDates({ from }, this.plugin.data.world, [this.culture]) : null;
+      if (problem) { new Notice(problem); return; }
+      this.previewed = { from, rate: this.rate, drift: this.driftLevel, packIds: [this.packId], spelling: this.spellingMode };
       this.snapshot = ageCulture(this.culture, this.packId, this.amount(), "personal", this.spellingMode);
       this.render();
     }));
