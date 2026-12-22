@@ -470,7 +470,7 @@
   overflow: visible;
 }
 .languageforge-modal .lf-tree-edge {
-  stroke: var(--background-primary);
+  stroke: var(--text-faint);
   stroke-width: 1.5;
   fill: none;
 }
@@ -502,6 +502,91 @@
   max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
+}
+.languageforge-modal .lf-tree-chip {
+  flex-direction: column;
+}
+.languageforge-modal .lf-tree-chip-year {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.languageforge-modal .lf-tree-chip.is-dead,
+.languageforge-modal .lf-tree-chip.is-liturgical {
+  color: var(--text-muted);
+  border-style: dashed;
+}
+.languageforge-modal .lf-tree-chip.is-liturgical .lf-tree-chip-label {
+  font-style: italic;
+}
+.languageforge-modal .lf-tree-life {
+  stroke: var(--text-accent);
+  stroke-width: 3;
+  opacity: 0.55;
+}
+.languageforge-modal .lf-tree-life.is-dead,
+.languageforge-modal .lf-tree-life.is-liturgical {
+  stroke: var(--text-faint);
+}
+.languageforge-modal .lf-tree-band,
+.languageforge-modal .lf-tree-now {
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+}
+.languageforge-modal .lf-tree-band.is-odd {
+  background: var(--background-modifier-hover);
+}
+.languageforge-modal .lf-tree-now {
+  border-top: 1px dashed var(--text-accent);
+}
+.languageforge-modal .lf-tree-band-label {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  width: 84px;
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--text-muted);
+}
+.languageforge-modal .lf-tree-undated {
+  position: absolute;
+  top: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* History tab */
+.languageforge-modal .lf-history-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0 3px 8px;
+  border-left: 2px solid var(--text-accent);
+}
+.languageforge-modal .lf-history-row.is-dead {
+  border-left-color: var(--background-modifier-border);
+}
+.languageforge-modal .lf-history-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.languageforge-modal .lf-history-detail {
+  flex: 1 1 auto;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.languageforge-modal .lf-history-word {
+  font-style: italic;
+}
+.languageforge-modal .lf-history-editor {
+  margin: 4px 0 8px 18px;
+  padding: 4px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+}
+.languageforge-modal .lf-problem {
+  color: var(--text-error);
 }
 .languageforge-modal .lf-tree-chip:hover {
   border-color: var(--text-accent);

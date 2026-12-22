@@ -2,7 +2,7 @@
 // merge parents joined by a marriage mark with children beneath the union.
 // Forests pack left→right: most complex trees first, isolated languages last.
 
-import { Culture } from "./engine";
+import { Culture, World, periodText } from "./engine";
 
 const NODE_W = 112;
 const NODE_H = 36;
@@ -393,10 +393,167 @@ export function layoutFamilyTree(cultures: Culture[]): Layout {
   };
 }
 
+// ---------------------------------------------------------------- timeline
+// Once any language has dates, the vertical axis is time: a language sits at the year it
+// begins, and a bar runs down from it to the year it ends, or to the present.
+
+const AXIS_W = 96;
+const TIMELINE_H = 620;
+/** Least distance between a language and one that comes from it. */
+const LINEAGE_GAP = NODE_H + 40;
+
+interface Band { label: string; top: number; bottom: number; }
+interface Bar { id: string; x: number; top: number; bottom: number; }
+export interface TimelineLayout extends Layout {
+  bands: Band[];
+  bars: Bar[];
+  nowY: number;
+  /** Where the undated families start, if there are any. */
+  undatedX?: number;
+}
+
+/** The year each language is drawn at. Undated relatives of dated languages are fitted in
+ *  next to their parents or children. */
+function drawnYears(cultures: Culture[], world: World): Map<string, number> {
+  const byId = new Map(cultures.map(c => [c.id, c]));
+  const kids = (id: string) => cultures.filter(c => c.parentIds?.includes(id));
+  const years = new Map(cultures.filter(c => c.period).map(c => [c.id, c.period!.from] as const));
+  for (let settled = false; !settled;) {
+    settled = true;
+    for (const c of cultures) {
+      if (years.has(c.id)) continue;
+      const above = (c.parentIds ?? []).filter(id => byId.has(id)).map(id => years.get(id)).filter((y): y is number => y !== undefined);
+      const below = kids(c.id).map(k => years.get(k.id)).filter((y): y is number => y !== undefined);
+      if (!above.length && !below.length) continue;
+      years.set(c.id, below.length ? Math.min(...below) - 1 : Math.min(world.now, Math.max(...above) + 1));
+      settled = false;
+    }
+  }
+  return years;
+}
+
+export function layoutTimeline(cultures: Culture[], world: World): TimelineLayout {
+  const families = connectedComponents(cultures);
+  const dated = families.filter(f => f.some(c => c.period)).sort((a, b) => forestComplexity(b) - forestComplexity(a));
+  const undated = families.filter(f => !f.some(c => c.period)).flat();
+  const shown = dated.flat();
+  const byId = new Map(shown.map(c => [c.id, c]));
+  const years = drawnYears(shown, world);
+  const parentsOf = (c: Culture) => (c.parentIds ?? []).filter(id => byId.has(id));
+  const endOf = (c: Culture) => c.period?.to ?? (c.period && (c.status ?? "living") === "living" ? world.now : years.get(c.id)!);
+
+  // Years to pixels: evenly spaced, but stretched wherever a parent and child would touch.
+  const first = Math.min(...years.values());
+  const marks = [...new Set([...years.values(), ...shown.map(endOf), ...world.ages.map(a => a.from).filter(y => y > first && y < world.now), world.now])]
+    .sort((a, b) => a - b);
+  const perYear = TIMELINE_H / Math.max(1, marks[marks.length - 1] - first);
+  const yAt = new Map<number, number>();
+  marks.forEach((year, i) => {
+    let y = i === 0 ? PAD + NODE_H / 2 : yAt.get(marks[i - 1])! + (year - marks[i - 1]) * perYear;
+    for (const c of shown) {
+      if (years.get(c.id) !== year) continue;
+      for (const p of parentsOf(c)) if (years.get(p)! < year) y = Math.max(y, yAt.get(years.get(p)!)! + LINEAGE_GAP);
+    }
+    yAt.set(year, y);
+  });
+
+  // Columns: every line of descent gets its own, so nothing overlaps whatever its dates.
+  // A language that outlives the start of its daughters keeps a column for itself.
+  const homeKids = new Map<string, Culture[]>();
+  for (const c of shown) {
+    const home = parentsOf(c)[0];
+    if (home) homeKids.set(home, [...(homeKids.get(home) ?? []), c]);
+  }
+  const cx = new Map<string, number>();
+  let next = AXIS_W + PAD + NODE_W / 2;
+  const place = (c: Culture): void => {
+    const kids = (homeKids.get(c.id) ?? []).sort((a, b) => years.get(a.id)! - years.get(b.id)! || a.name.localeCompare(b.name));
+    const outlives = kids.length > 0 && endOf(c) > Math.max(...kids.map(k => years.get(k.id)!));
+    if (!kids.length || outlives) { cx.set(c.id, next); next += NODE_W + H_GAP; }
+    kids.forEach(place);
+    if (kids.length && !outlives) cx.set(c.id, (cx.get(kids[0].id)! + cx.get(kids[kids.length - 1].id)!) / 2);
+  };
+  for (const family of dated) {
+    family.filter(c => parentsOf(c).length === 0).sort((a, b) => a.name.localeCompare(b.name)).forEach(place);
+    next += FOREST_GAP - H_GAP;
+  }
+
+  const pos = (id: string) => ({ x: cx.get(id)!, y: yAt.get(years.get(id)!)! });
+  const edges: Edge[] = [];
+  const unions: PlacedUnion[] = [];
+  for (const c of shown) {
+    const parents = parentsOf(c);
+    if (!parents.length) continue;
+    const at = pos(c.id);
+    // One parent's daughters share a crossbar just above the first of them.
+    const siblings = parents.length > 1 ? [c] : (homeKids.get(parents[0]) ?? []).filter(k => parentsOf(k).length === 1);
+    const bar = Math.min(...siblings.map(k => pos(k.id).y)) - NODE_H / 2 - (parents.length > 1 ? 14 : 10);
+    for (const id of parents) {
+      const p = pos(id);
+      edges.push({ x1: p.x, y1: p.y + NODE_H / 2, x2: p.x, y2: bar, childIds: [c.id] });
+      edges.push({ x1: p.x, y1: bar, x2: at.x, y2: bar, childIds: [c.id] });
+    }
+    edges.push({ x1: at.x, y1: bar, x2: at.x, y2: at.y - NODE_H / 2, childIds: [c.id] });
+    if (parents.length > 1) unions.push({ key: c.id, parentIds: parents, childIds: [c.id], cx: at.x, cy: bar });
+  }
+
+  const bars: Bar[] = [];
+  for (const c of shown) {
+    const top = pos(c.id).y + NODE_H / 2, bottom = yAt.get(endOf(c))!;
+    const kids = homeKids.get(c.id) ?? [];
+    const clear = !kids.length || endOf(c) > Math.max(...kids.map(k => years.get(k.id)!));
+    if (clear && bottom > top) bars.push({ id: c.id, x: cx.get(c.id)!, top, bottom });
+  }
+
+  const nowY = yAt.get(world.now)!;
+  const starts = world.ages.filter(a => a.from < world.now).sort((a, b) => a.from - b.from);
+  const bands = starts.map((a, i) => ({
+    label: `${a.label}, from ${a.from}`,
+    top: a.from <= first ? 0 : yAt.get(a.from)!,
+    bottom: starts[i + 1] ? (starts[i + 1].from <= first ? 0 : yAt.get(starts[i + 1].from)!) : nowY,
+  })).filter(b => b.bottom > b.top);
+
+  const nodes = shown.map(c => ({ id: c.id, name: c.name, cx: pos(c.id).x, cy: pos(c.id).y }));
+  const layout: TimelineLayout = {
+    width: next - H_GAP, height: Math.max(nowY, ...nodes.map(n => n.cy)) + NODE_H / 2 + PAD * 2, nodes, unions, edges, bands, bars, nowY,
+  };
+  if (undated.length) {
+    const side = offsetLayout(layoutFamilyTree(undated), layout.width);
+    const down = 24; // room for the heading
+    for (const n of side.nodes) layout.nodes.push({ ...n, cy: n.cy + down });
+    for (const u of side.unions) layout.unions.push({ ...u, cy: u.cy + down });
+    for (const e of side.edges) layout.edges.push({ ...e, y1: e.y1 + down, y2: e.y2 + down });
+    layout.undatedX = layout.width;
+    layout.width = side.width;
+    layout.height = Math.max(layout.height, side.height + down);
+  }
+  return layout;
+}
+
+function renderTimelineBackdrop(canvas: HTMLElement, layout: TimelineLayout, world: World): void {
+  const width = (layout.undatedX ?? layout.width) - PAD;
+  layout.bands.forEach((b, i) => {
+    const band = canvas.createDiv({ cls: "lf-tree-band" + (i % 2 ? " is-odd" : "") });
+    band.style.top = `${b.top}px`;
+    band.style.height = `${b.bottom - b.top}px`;
+    band.style.width = `${width}px`;
+    band.createSpan({ text: b.label, cls: "lf-tree-band-label" });
+  });
+  const now = canvas.createDiv({ cls: "lf-tree-now" });
+  now.style.top = `${layout.nowY}px`;
+  now.style.width = `${width}px`;
+  now.createSpan({ text: `Now, ${world.now}`, cls: "lf-tree-band-label" });
+  if (layout.undatedX !== undefined) {
+    const heading = canvas.createDiv({ text: "No dates yet", cls: "lf-tree-undated" });
+    heading.style.left = `${layout.undatedX + PAD}px`;
+  }
+}
+
 /** Render the chart into `parent`. `onSelect(cultureId)` fires when a node is clicked. */
 export function renderFamilyTreeView(
   parent: HTMLElement,
   cultures: Culture[],
+  world: World,
   onSelect: (cultureId: string) => void,
 ): void {
   if (cultures.length === 0) {
@@ -407,11 +564,15 @@ export function renderFamilyTreeView(
     return;
   }
 
-  const layout = layoutFamilyTree(cultures);
+  const timeline = cultures.some(c => c.period) ? layoutTimeline(cultures, world) : null;
+  const layout: Layout = timeline ?? layoutFamilyTree(cultures);
+  const byId = new Map(cultures.map(c => [c.id, c]));
   const viewport = parent.createDiv({ cls: "lf-tree-viewport" });
   const canvas = viewport.createDiv({ cls: "lf-tree-canvas" });
   canvas.style.width = `${layout.width}px`;
   canvas.style.height = `${layout.height}px`;
+
+  if (timeline) renderTimelineBackdrop(canvas, timeline, world);
 
   const svg = canvas.createSvg("svg", {
     cls: "lf-tree-edges",
@@ -421,6 +582,11 @@ export function renderFamilyTreeView(
       viewBox: `0 0 ${layout.width} ${layout.height}`,
     },
   });
+
+  for (const b of timeline?.bars ?? []) {
+    const status = byId.get(b.id)?.status ?? "living";
+    svg.createSvg("line", { cls: `lf-tree-life is-${status}`, attr: { x1: b.x, y1: b.top, x2: b.x, y2: b.bottom } });
+  }
 
   const edgesByChild = new Map<string, SVGLineElement[]>();
   for (const e of layout.edges) {
@@ -443,13 +609,16 @@ export function renderFamilyTreeView(
   }
 
   for (const n of layout.nodes) {
-    const node = canvas.createDiv({ cls: "lf-tree-chip" });
+    const culture = byId.get(n.id);
+    const node = canvas.createDiv({ cls: `lf-tree-chip is-${culture?.status ?? "living"}` });
     node.style.left = `${n.cx - NODE_W / 2}px`;
     node.style.top = `${n.cy - NODE_H / 2}px`;
     node.style.width = `${NODE_W}px`;
     node.style.height = `${NODE_H}px`;
-    node.setAttr("title", n.name);
+    const when = culture ? periodText(culture, world) : "";
+    node.setAttr("title", when ? `${n.name}: ${when}` : n.name);
     const label = node.createSpan({ text: n.name, cls: "lf-tree-chip-label" });
+    if (culture?.period) node.createSpan({ text: String(culture.period.from), cls: "lf-tree-chip-year" });
     fitChipLabel(label, node);
     const parentLines = edgesByChild.get(n.id) ?? [];
     node.addEventListener("mouseenter", () => {

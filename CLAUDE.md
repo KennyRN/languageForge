@@ -4,8 +4,8 @@ A conlang and name-generation engine (TypeScript, esbuild) with two hosts: an Ob
 today, and a Tauri app (storyForge plugin and/or standalone shell) to come.
 
 ## Layout: one core, thin hosts
-- `src/core.ts` is the host-neutral public surface. It re-exports `src/engine.ts` and
-  `src/data.ts`. These three files must never import Obsidian, touch the DOM, or use Node APIs
+- `src/core.ts` is the host-neutral public surface. It re-exports `src/engine.ts`,
+  `src/history.ts` (time and the history builder) and `src/data.ts`. These four files must never import Obsidian, touch the DOM, or use Node APIs
   (`tests/hosts.test.ts` enforces this). `npm run build:core` bundles them to
   `dist/languageforge-core.mjs` plus type declarations.
 - `src/main.ts` and `src/familyTreeView.ts` are the Obsidian host: UI, persistence
@@ -46,8 +46,9 @@ today, and a Tauri app (storyForge plugin and/or standalone shell) to come.
 The language-history roadmap (regular sound change, deeper drift packs, time and stages,
 proto-lexicon, etymologies, dated contact) is Phases 0 to 6. Phase 0 wired the dead
 UI and added the core build and the test suite. Phase 1 made sound change
-regular. Phase 2 (this state) rebuilt the drift packs as waves. `tests/drift-budget.test.ts`
-holds the acceptance tests for both. Phase 3 (time, stages, history builder) is next.
+regular. Phase 2 rebuilt the drift packs as waves. Phase 3 (this state) added years, stages and the history builder. `tests/drift-budget.test.ts`
+holds the acceptance tests for both. `tests/history.test.ts` covers Phase 3. Next: giving an
+existing language an ancestor (its own step), then Phase 4 (proto-lexicon).
 
 ## Current status (read before assuming a spec is implemented)
 - **UI wiring, as of Phase 0 (December 2026).** Earlier notes in this file claimed traditions
@@ -90,10 +91,23 @@ holds the acceptance tests for both. Phase 3 (time, stages, history builder) is 
     default from that. There is no mood-to-pack map any more.
   - `Culture.wear` tracks syllables lost since the proto-language. Each half syllable moves the
     register a step towards modern and shortens `syllableRange`.
+- **Time, as of Phase 3.** Kenny chose years, with named ages as labels.
+  - `plugin.data.world` holds the current year and the ages. `Culture.period` is optional: a
+    language's words are its words as they stood at `period.from`; no `to` means still in use.
+    Undated languages still work and still use drift levels.
+  - Between dated languages the years set the drift (`driftFor`: one wave per
+    `YEARS_PER_WAVE`, times the pace). `DriftAmount` is a level or a number of waves.
+  - `Culture.relation`: a `stage` is the same language later and ends its parent
+    (`closeForStage`, only when accepted); a `branch` leaves the parent alone.
+  - `proposeHistory` makes an editable `HistoryPlan`, `checkPlan` says what is wrong with it,
+    `buildHistory` turns it into languages. Ids come from the plan's seed and node key, so
+    editing one language leaves the others' words exactly as they were.
+  - `layoutTimeline` draws the family tree with years on the vertical axis once anything has
+    dates. Changing dates never changes existing words.
 - **Known limits, deliberately left for later phases:** the erosion packs do run dry on some
   vocabularies after three to five full-strength uses, and Germanic hardening after two on
   soft ones (the forecast shows it); long erosion
-  creates homophones, which nothing resolves until Phase 5; there is no chronology; roots are
+  creates homophones, which nothing resolves until Phase 5; contact is undated; roots are
   name-shaped.
 - **All 6 reconciliation.md gaps are done**, and `naming-traditions.json` is wired into real
   generation — the naming system is feature-complete relative to the reconciliation doc.

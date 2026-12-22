@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { read } from "./helpers";
 
-const CORE_FILES = ["src/core.ts", "src/engine.ts", "src/data.ts"];
+const CORE_FILES = ["src/core.ts", "src/engine.ts", "src/history.ts", "src/data.ts"];
 
 test("core files import nothing from a host", () => {
   for (const f of CORE_FILES) {
@@ -43,11 +43,14 @@ const ENGINE_ONLY: Record<string, string> = {
   oneBreath: "used inside seeding and rename",
   reshuffleElements: "PENDING: 'reshuffle the sounds' has no button in the current UI",
   refreshSamples: "used inside every mutation",
+  ageAt: "used inside periodText and stage naming",
+  deriveCulture: "reached through deriveInTime",
+  wavesForSpan: "reached through driftFor",
   cultureNote: "deprecated alias of renderLanguagePage",
 };
 
 test("every exported engine function is wired into the UI or listed as engine-only", () => {
-  const engine = read("src/engine.ts");
+  const engine = read("src/engine.ts") + read("src/history.ts");
   const ui = read("src/main.ts") + read("src/familyTreeView.ts");
   const exported = [...engine.matchAll(/^export function (\w+)/gm)].map(m => m[1]);
   assert.ok(exported.length > 30, "engine export scan found too little; has the file moved?");

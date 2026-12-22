@@ -6,7 +6,7 @@
   "scripts": {
     "test": "esbuild tests/*.test.ts --bundle --platform=node --format=cjs --alias:obsidian=./tests/stubs/obsidian.ts --outdir=.test-build --log-level=warning && node --test .test-build/*.test.js",
     "build": "tsc --noEmit && esbuild src/main.ts --bundle --external:obsidian --format=cjs --platform=browser --target=es2019 --outfile=main.js",
-    "lint": "eslint src/main.ts src/engine.ts src/familyTreeView.ts src/core.ts",
+    "lint": "eslint src/main.ts src/engine.ts src/history.ts src/familyTreeView.ts src/core.ts",
     "validate:packs": "python3 tools/pack_validator.py data/starter-packs-v2.json",
     "validate:concepts": "python3 tools/concept_validator.py data/concept-packs.json",
     "validate:drift": "python3 tools/drift_validator.py data/drift-packs.json",
