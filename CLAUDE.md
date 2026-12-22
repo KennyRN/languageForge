@@ -1,6 +1,16 @@
 # languageForge — project context for Claude Code
 
-An Obsidian plugin (TypeScript, esbuild) that generates fantasy names and languages.
+A conlang and name-generation engine (TypeScript, esbuild) with two hosts: an Obsidian plugin
+today, and a Tauri app (storyForge plugin and/or standalone shell) to come.
+
+## Layout: one core, thin hosts
+- `src/core.ts` is the host-neutral public surface. It re-exports `src/engine.ts` and
+  `src/data.ts`. These three files must never import Obsidian, touch the DOM, or use Node APIs
+  (`tests/hosts.test.ts` enforces this). `npm run build:core` bundles them to
+  `dist/languageforge-core.mjs` plus type declarations.
+- `src/main.ts` and `src/familyTreeView.ts` are the Obsidian host: UI, persistence
+  (`plugin.data`), and vault notes. A second host re-implements only those three things.
+- New behaviour goes in the core. A host should hold no naming or language logic.
 
 ## Golden rules
 - JSON data files in /data are the source of truth. Never hand-edit /src/data.ts —
@@ -11,6 +21,13 @@ An Obsidian plugin (TypeScript, esbuild) that generates fantasy names and langua
   links by `parentIds`. Do not key data or logic off `name`.
 - All generated names pass the Step 6 readability gates (joinery, echo, throwaway-U,
   connotation, per-culture registry).
+- `npm run check` (validators, tsc, eslint, tests) must pass before a change is done.
+- Every exported engine function is either called from the UI or listed with a reason in
+  `ENGINE_ONLY` in `tests/hosts.test.ts`. "Built in the engine, never wired to the UI" has
+  happened repeatedly here; that test is the guard. Do not silence it by adding to the list
+  without a real reason.
+- `src/data.ts` is checked against the JSON by `tests/data-parity.test.ts`. Edit the JSON,
+  mirror the edit in `data.ts`, run the validator and the tests.
 
 ## Where things live
 - /docs/reconciliation.md — how the current build diverged from the design; start here.
@@ -25,7 +42,29 @@ An Obsidian plugin (TypeScript, esbuild) that generates fantasy names and langua
   rule packs), naming-traditions.json (content+structure presets), each paired with its
   /tools validator. Run `npm run validate` to check all four.
 
+## Roadmap
+The language-history roadmap (regular sound change, deeper drift packs, time and stages,
+proto-lexicon, etymologies, dated contact) is Phases 0 to 6. Phase 0 (this state) wired the
+dead UI, added the core build and the test suite. `tests/drift-budget.test.ts` holds the
+acceptance tests for Phases 1 and 2 as `todo` tests: as each turns green, remove its `todo`.
+
 ## Current status (read before assuming a spec is implemented)
+- **UI wiring, as of Phase 0 (December 2026).** Earlier notes in this file claimed traditions
+  and merging were wired into the UI when they were not. The true state now:
+  - `mergeCultures` is reached from the Child tab's "Language blending" mode
+    (`renderChildBlend`).
+  - `Culture.traditionId` selects a naming tradition (New/Seeded traits; Edit -> Classes for
+    existing languages). `runHubBatch` routes gender classes, places and houses through
+    `generateTraditionBatch`; titles and custom classes stay on `generateBatch`. Concepts a
+    tradition mints are persisted (`withMintPersist`).
+  - All four place types are offered once a language has a parent or a tradition
+    (`hubSelectorsFor`); a lone plain language shows a single "places" entry.
+  - `FamilyTreeModal` re-renders on `plugin.onDataChanged`.
+  - Two-root names survive the gate: `gateName` takes an explicit `rootCount`, and
+    `assembleMeaning` clips compound stems and applies haplology at the seam.
+- **Known limits, deliberately left for later phases:** sound change is applied per word at
+  random rather than regularly; drift packs saturate after a few generations; there is no
+  chronology; roots are name-shaped. See the `todo` tests.
 - **All 6 reconciliation.md gaps are done**, and `naming-traditions.json` is wired into real
   generation — the naming system is feature-complete relative to the reconciliation doc.
   - Gap 1 (drift-pack library): `deriveCulture`/`mergeCultures` take `driftPackIds` and apply
@@ -70,10 +109,9 @@ An Obsidian plugin (TypeScript, esbuild) that generates fantasy names and langua
     `buildTraditionPersonal`/`Place`/`House` + `generateTraditionBatch` build real names using
     a tradition's patterns (dithematic/theophoric/single/epithet, patronymic/clan/occupational/
     locative house forms, toponymic generics) — `formOf` replaces the validator's placeholder
-    `W(concept)` with real minted forms. Wired into `GenerateModal` via a "Naming tradition"
-    dropdown (+ conditional gender dropdown for personal names); selecting a tradition hides
-    the sound/meaning mode dropdown, since tradition generation has its own internal
-    pattern-type selection. `gateName` is applied only to the single fused head-word of a
+    `W(concept)` with real minted forms. Reached from the UI through `Culture.traditionId`
+    (see "UI wiring" above); tradition generation has its own internal pattern-type
+    selection, so the sound/meaning mode does not apply to it. `gateName` is applied only to the single fused head-word of a
     tradition-built name (its syllable/echo checks are tuned for one word); surname/epithet
     additions are still built from real minted forms but not independently re-gated.
 - All data files validate clean via `npm run validate`. The `NAMING_TRADITIONS` port was
@@ -89,5 +127,6 @@ An Obsidian plugin (TypeScript, esbuild) that generates fantasy names and langua
 
 ## Build
 - npm install
-- npx tsc  (type-check)
-- esbuild bundle to main.js (see README)
+- npm run check      (validators, type-check, lint, tests)
+- npm run build      (Obsidian bundle -> main.js)
+- npm run build:core (host-neutral ES module -> dist/)

@@ -622,7 +622,7 @@ var DRIFT_PACKS = {
     "effectFamily": "softening",
     "direction": "erosion",
     "appliesTo": "descent",
-    "plainDescription": "Intervocalic consonants weaken toward fricatives and h; m goes to v, s goes to h.",
+    "plainDescription": "Intervocalic consonants weaken toward fricatives and h; m goes to v, s goes to h, then h and final vowels wear away.",
     "why": "The Celtic lenition pattern: consonants soften between vowels in distinctive ways (s>h, m>v) that give a different flavour from the Romance path.",
     "rules": [
       { "from": "t", "to": "th", "when": "intervocalic", "gloss": "t spirantises" },
@@ -631,7 +631,10 @@ var DRIFT_PACKS = {
       { "from": "b", "to": "v", "when": "intervocalic", "gloss": "b spirantises" },
       { "from": "m", "to": "v", "when": "intervocalic", "gloss": "nasal lenites to v (the Irish 'mh')" },
       { "from": "s", "to": "h", "when": "intervocalic", "gloss": "s lenites to h" },
-      { "from": "d", "to": "dh", "when": "intervocalic", "gloss": "d spirantises to a soft th" }
+      { "from": "d", "to": "dh", "when": "intervocalic", "gloss": "d spirantises to a soft th" },
+      { "from": "h", "to": "", "when": "intervocalic", "gloss": "the h from s>h drops between vowels, offsetting the spirantisations" },
+      { "from": "e", "to": "", "when": "final", "gloss": "final unstressed vowel apocope (the ease law)" },
+      { "from": "a", "to": "", "when": "final", "gloss": "final unstressed vowel apocope (the ease law)" }
     ]
   },
   "vowel_melting": {
@@ -712,6 +715,1170 @@ var DRIFT_PACKS = {
       { "from": "'", "to": "", "when": "always", "gloss": "borrower ignores the glottal mark it cannot say" },
       { "from": "kh", "to": "k", "when": "always", "gloss": "aspirate simplifies" }
     ]
+  }
+};
+var NAMING_TRADITIONS = {
+  "old_norse": {
+    "label": "Old Norse naming",
+    "subtitle": "Norse \xB7 Scandinavian",
+    "contentPolicy": {
+      "favour": [
+        "beast",
+        "war",
+        "strength",
+        "sacred",
+        "rank"
+      ]
+    },
+    "genders": {
+      "masculine": {
+        "themes": [
+          "beast",
+          "war",
+          "strength",
+          "weapon",
+          "rank"
+        ],
+        "patronymicAffix": "-son"
+      },
+      "feminine": {
+        "themes": [
+          "beauty",
+          "virtue",
+          "sacred",
+          "fortune",
+          "joy"
+        ],
+        "patronymicAffix": "-dottir"
+      },
+      "neutral": {
+        "themes": [
+          "beast",
+          "sacred",
+          "war"
+        ]
+      }
+    },
+    "patterns": {
+      "personal": [
+        {
+          "type": "dithematic",
+          "weight": 0.7
+        },
+        {
+          "type": "single",
+          "weight": 0.3
+        }
+      ],
+      "place": [
+        {
+          "type": "descriptive-generic",
+          "weight": 0.6
+        },
+        {
+          "type": "feature-descriptive",
+          "weight": 0.4
+        }
+      ],
+      "house": [
+        {
+          "type": "founder-line",
+          "weight": 1
+        }
+      ]
+    },
+    "toponymicGenerics": {
+      "settlement": [
+        {
+          "form": "by",
+          "meaning": "village",
+          "position": "suffix"
+        },
+        {
+          "form": "thorpe",
+          "meaning": "outlying farm",
+          "position": "suffix"
+        },
+        {
+          "form": "gard",
+          "meaning": "enclosure",
+          "position": "suffix"
+        },
+        {
+          "form": "stad",
+          "meaning": "place",
+          "position": "suffix"
+        },
+        {
+          "form": "saetr",
+          "meaning": "shieling",
+          "position": "suffix"
+        }
+      ],
+      "feature": [
+        {
+          "form": "fell",
+          "meaning": "hill",
+          "position": "suffix"
+        },
+        {
+          "form": "dalr",
+          "meaning": "valley",
+          "position": "suffix"
+        },
+        {
+          "form": "vik",
+          "meaning": "bay",
+          "position": "suffix"
+        },
+        {
+          "form": "foss",
+          "meaning": "waterfall",
+          "position": "suffix"
+        },
+        {
+          "form": "vatn",
+          "meaning": "lake",
+          "position": "suffix"
+        },
+        {
+          "form": "nes",
+          "meaning": "headland",
+          "position": "suffix"
+        }
+      ]
+    },
+    "particles": {
+      "patronymic": {
+        "genitive": "s",
+        "of": ""
+      },
+      "house": {
+        "kind": "founder-line",
+        "affix": "-ungar"
+      }
+    },
+    "surnameRate": 0.8,
+    "notes": "Dithematic given names plus a patronymic that changes each generation; features keep the deepest map-strata."
+  },
+  "anglo_saxon": {
+    "label": "Anglo-Saxon naming",
+    "subtitle": "Old English",
+    "contentPolicy": {
+      "favour": [
+        "virtue",
+        "rank",
+        "war",
+        "sacred",
+        "kin"
+      ]
+    },
+    "genders": {
+      "masculine": {
+        "themes": [
+          "rank",
+          "war",
+          "virtue",
+          "weapon"
+        ]
+      },
+      "feminine": {
+        "themes": [
+          "virtue",
+          "beauty",
+          "sacred",
+          "joy"
+        ]
+      },
+      "neutral": {
+        "themes": [
+          "virtue",
+          "rank"
+        ]
+      }
+    },
+    "patterns": {
+      "personal": [
+        {
+          "type": "dithematic",
+          "weight": 0.8
+        },
+        {
+          "type": "single",
+          "weight": 0.2
+        }
+      ],
+      "place": [
+        {
+          "type": "descriptive-generic",
+          "weight": 0.5
+        },
+        {
+          "type": "possessive-settlement",
+          "weight": 0.3
+        },
+        {
+          "type": "feature-descriptive",
+          "weight": 0.2
+        }
+      ],
+      "house": [
+        {
+          "type": "founder-line",
+          "weight": 1
+        }
+      ]
+    },
+    "toponymicGenerics": {
+      "settlement": [
+        {
+          "form": "ton",
+          "meaning": "farmstead",
+          "position": "suffix"
+        },
+        {
+          "form": "ham",
+          "meaning": "homestead",
+          "position": "suffix"
+        },
+        {
+          "form": "wich",
+          "meaning": "dwelling",
+          "position": "suffix"
+        },
+        {
+          "form": "bury",
+          "meaning": "fortified place",
+          "position": "suffix"
+        },
+        {
+          "form": "worth",
+          "meaning": "enclosure",
+          "position": "suffix"
+        },
+        {
+          "form": "stead",
+          "meaning": "place",
+          "position": "suffix"
+        }
+      ],
+      "feature": [
+        {
+          "form": "ford",
+          "meaning": "river crossing",
+          "position": "suffix"
+        },
+        {
+          "form": "mere",
+          "meaning": "lake",
+          "position": "suffix"
+        },
+        {
+          "form": "combe",
+          "meaning": "valley",
+          "position": "suffix"
+        },
+        {
+          "form": "don",
+          "meaning": "hill",
+          "position": "suffix"
+        },
+        {
+          "form": "ley",
+          "meaning": "clearing",
+          "position": "suffix"
+        },
+        {
+          "form": "hurst",
+          "meaning": "wooded hill",
+          "position": "suffix"
+        }
+      ]
+    },
+    "particles": {
+      "house": {
+        "kind": "founder-line",
+        "affix": "-ingas"
+      }
+    },
+    "surnameRate": 0.4,
+    "notes": "Dithematic names with family alliteration; -ingas marks 'the people of'."
+  },
+  "roman": {
+    "label": "Roman naming",
+    "subtitle": "Latin",
+    "contentPolicy": {
+      "favour": [
+        "virtue",
+        "beauty",
+        "light",
+        "beast",
+        "flora"
+      ]
+    },
+    "genders": {
+      "masculine": {
+        "themes": [
+          "virtue",
+          "rank",
+          "strength"
+        ]
+      },
+      "feminine": {
+        "themes": [
+          "beauty",
+          "virtue",
+          "flora"
+        ]
+      }
+    },
+    "patterns": {
+      "personal": [
+        {
+          "type": "single",
+          "weight": 0.5
+        },
+        {
+          "type": "epithet",
+          "weight": 0.5
+        }
+      ],
+      "place": [
+        {
+          "type": "descriptive-generic",
+          "weight": 0.6
+        },
+        {
+          "type": "possessive-settlement",
+          "weight": 0.4
+        }
+      ],
+      "house": [
+        {
+          "type": "gens",
+          "weight": 1
+        }
+      ]
+    },
+    "toponymicGenerics": {
+      "settlement": [
+        {
+          "form": "Colonia",
+          "meaning": "colony",
+          "position": "prefix"
+        },
+        {
+          "form": "Castra",
+          "meaning": "fort",
+          "position": "prefix"
+        },
+        {
+          "form": "Portus",
+          "meaning": "port",
+          "position": "prefix"
+        },
+        {
+          "form": "Forum",
+          "meaning": "market",
+          "position": "prefix"
+        },
+        {
+          "form": "Villa",
+          "meaning": "estate",
+          "position": "prefix"
+        }
+      ],
+      "feature": [
+        {
+          "form": "Mons",
+          "meaning": "mountain",
+          "position": "prefix"
+        },
+        {
+          "form": "Flumen",
+          "meaning": "river",
+          "position": "prefix"
+        },
+        {
+          "form": "Silva",
+          "meaning": "forest",
+          "position": "prefix"
+        },
+        {
+          "form": "Lacus",
+          "meaning": "lake",
+          "position": "prefix"
+        }
+      ]
+    },
+    "particles": {
+      "epithet": {
+        "article": "",
+        "position": "after"
+      },
+      "house": {
+        "kind": "gens",
+        "affix": "-ius"
+      }
+    },
+    "surnameRate": 0.9,
+    "notes": "Tria nomina \u2014 given + gens (family) + trait cognomen. The gens is the house name; feminine takes -ia."
+  },
+  "greek": {
+    "label": "Ancient Greek naming",
+    "subtitle": "Hellenic",
+    "contentPolicy": {
+      "favour": [
+        "sacred",
+        "virtue",
+        "war",
+        "celestial",
+        "rank"
+      ]
+    },
+    "genders": {
+      "masculine": {
+        "themes": [
+          "war",
+          "rank",
+          "virtue",
+          "celestial"
+        ]
+      },
+      "feminine": {
+        "themes": [
+          "beauty",
+          "virtue",
+          "sacred",
+          "joy"
+        ]
+      }
+    },
+    "patterns": {
+      "personal": [
+        {
+          "type": "theophoric",
+          "weight": 0.4
+        },
+        {
+          "type": "dithematic",
+          "weight": 0.4
+        },
+        {
+          "type": "single",
+          "weight": 0.2
+        }
+      ],
+      "place": [
+        {
+          "type": "descriptive-generic",
+          "weight": 0.5
+        },
+        {
+          "type": "feature-descriptive",
+          "weight": 0.3
+        },
+        {
+          "type": "theonymic-place",
+          "weight": 0.2
+        }
+      ],
+      "house": [
+        {
+          "type": "founder-line",
+          "weight": 1
+        }
+      ]
+    },
+    "toponymicGenerics": {
+      "settlement": [
+        {
+          "form": "polis",
+          "meaning": "city",
+          "position": "suffix"
+        },
+        {
+          "form": "a",
+          "meaning": "place",
+          "position": "suffix"
+        },
+        {
+          "form": "ia",
+          "meaning": "region",
+          "position": "suffix"
+        }
+      ],
+      "feature": [
+        {
+          "form": "Acro",
+          "meaning": "height",
+          "position": "prefix"
+        },
+        {
+          "form": "oros",
+          "meaning": "mountain",
+          "position": "suffix"
+        },
+        {
+          "form": "potamos",
+          "meaning": "river",
+          "position": "suffix"
+        },
+        {
+          "form": "nesos",
+          "meaning": "island",
+          "position": "suffix"
+        }
+      ]
+    },
+    "particles": {
+      "theophoric": {
+        "relations": {
+          "gift": "doros",
+          "glory": "kleos",
+          "ruler": "kratos",
+          "people": "laos"
+        },
+        "order": "element-first"
+      },
+      "house": {
+        "kind": "founder-line",
+        "affix": "-idai"
+      }
+    },
+    "surnameRate": 0.5,
+    "notes": "Theophoric and dithematic given names; -idai marks a descent line (Herakleidai)."
+  },
+  "gaelic": {
+    "label": "Gaelic naming",
+    "subtitle": "Irish \xB7 Scottish",
+    "contentPolicy": {
+      "favour": [
+        "virtue",
+        "beast",
+        "sacred",
+        "flora",
+        "wild"
+      ]
+    },
+    "genders": {
+      "masculine": {
+        "themes": [
+          "beast",
+          "war",
+          "virtue",
+          "rank"
+        ]
+      },
+      "feminine": {
+        "themes": [
+          "beauty",
+          "virtue",
+          "sacred",
+          "flora"
+        ]
+      }
+    },
+    "patterns": {
+      "personal": [
+        {
+          "type": "single",
+          "weight": 0.7
+        },
+        {
+          "type": "epithet",
+          "weight": 0.3
+        }
+      ],
+      "place": [
+        {
+          "type": "descriptive-generic",
+          "weight": 0.6
+        },
+        {
+          "type": "feature-descriptive",
+          "weight": 0.4
+        }
+      ],
+      "house": [
+        {
+          "type": "clan-patronymic",
+          "weight": 1
+        }
+      ]
+    },
+    "toponymicGenerics": {
+      "settlement": [
+        {
+          "form": "Bally",
+          "meaning": "town",
+          "position": "prefix"
+        },
+        {
+          "form": "Kil",
+          "meaning": "church",
+          "position": "prefix"
+        },
+        {
+          "form": "Dun",
+          "meaning": "fort",
+          "position": "prefix"
+        },
+        {
+          "form": "Rath",
+          "meaning": "ringfort",
+          "position": "prefix"
+        },
+        {
+          "form": "Lis",
+          "meaning": "fort",
+          "position": "prefix"
+        }
+      ],
+      "feature": [
+        {
+          "form": "Inver",
+          "meaning": "river mouth",
+          "position": "prefix"
+        },
+        {
+          "form": "Glen",
+          "meaning": "valley",
+          "position": "prefix"
+        },
+        {
+          "form": "Ben",
+          "meaning": "mountain",
+          "position": "prefix"
+        },
+        {
+          "form": "Loch",
+          "meaning": "lake",
+          "position": "prefix"
+        },
+        {
+          "form": "Ard",
+          "meaning": "height",
+          "position": "prefix"
+        },
+        {
+          "form": "Drum",
+          "meaning": "ridge",
+          "position": "prefix"
+        }
+      ]
+    },
+    "particles": {
+      "epithet": {
+        "article": "the",
+        "position": "after"
+      },
+      "house": {
+        "kind": "clan",
+        "prefix": "Mac",
+        "of": ""
+      }
+    },
+    "surnameRate": 0.7,
+    "notes": "Single given name plus a clan name (Mac 'son of', O 'grandson of') and a descriptive byname."
+  },
+  "welsh": {
+    "label": "Welsh naming",
+    "subtitle": "Brythonic",
+    "contentPolicy": {
+      "favour": [
+        "flora",
+        "water",
+        "mountain",
+        "virtue",
+        "rank"
+      ]
+    },
+    "genders": {
+      "masculine": {
+        "themes": [
+          "rank",
+          "virtue",
+          "beast"
+        ],
+        "patronymicAffix": "ap"
+      },
+      "feminine": {
+        "themes": [
+          "beauty",
+          "virtue",
+          "flora"
+        ],
+        "patronymicAffix": "ferch"
+      },
+      "neutral": {
+        "themes": [
+          "virtue",
+          "flora"
+        ]
+      }
+    },
+    "patterns": {
+      "personal": [
+        {
+          "type": "single",
+          "weight": 0.7
+        },
+        {
+          "type": "epithet",
+          "weight": 0.3
+        }
+      ],
+      "place": [
+        {
+          "type": "descriptive-generic",
+          "weight": 0.7
+        },
+        {
+          "type": "feature-descriptive",
+          "weight": 0.3
+        }
+      ],
+      "house": [
+        {
+          "type": "clan-patronymic",
+          "weight": 1
+        }
+      ]
+    },
+    "toponymicGenerics": {
+      "settlement": [
+        {
+          "form": "Llan",
+          "meaning": "church",
+          "position": "prefix"
+        },
+        {
+          "form": "Caer",
+          "meaning": "fort",
+          "position": "prefix"
+        },
+        {
+          "form": "Tre",
+          "meaning": "town",
+          "position": "prefix"
+        }
+      ],
+      "feature": [
+        {
+          "form": "Aber",
+          "meaning": "estuary",
+          "position": "prefix"
+        },
+        {
+          "form": "Pen",
+          "meaning": "head",
+          "position": "prefix"
+        },
+        {
+          "form": "Cwm",
+          "meaning": "valley",
+          "position": "prefix"
+        },
+        {
+          "form": "Nant",
+          "meaning": "stream",
+          "position": "prefix"
+        },
+        {
+          "form": "Bryn",
+          "meaning": "hill",
+          "position": "prefix"
+        }
+      ]
+    },
+    "particles": {
+      "epithet": {
+        "article": "",
+        "position": "after"
+      },
+      "patronymic": {
+        "of": "ap",
+        "genitive": ""
+      },
+      "house": {
+        "kind": "clan",
+        "prefix": "ap",
+        "of": ""
+      }
+    },
+    "surnameRate": 0.6,
+    "notes": "Patronymic with ap/ab ('son of') or ferch ('daughter of'); prefix-heavy place names."
+  },
+  "slavic": {
+    "label": "Slavic naming",
+    "subtitle": "Slavic",
+    "contentPolicy": {
+      "favour": [
+        "rank",
+        "sacred",
+        "war",
+        "virtue",
+        "joy"
+      ]
+    },
+    "genders": {
+      "masculine": {
+        "themes": [
+          "rank",
+          "war",
+          "virtue",
+          "sacred"
+        ],
+        "patronymicAffix": "-ovich"
+      },
+      "feminine": {
+        "themes": [
+          "beauty",
+          "virtue",
+          "sacred",
+          "joy"
+        ],
+        "patronymicAffix": "-ovna"
+      },
+      "neutral": {
+        "themes": [
+          "rank",
+          "sacred"
+        ]
+      }
+    },
+    "patterns": {
+      "personal": [
+        {
+          "type": "dithematic",
+          "weight": 0.7
+        },
+        {
+          "type": "single",
+          "weight": 0.3
+        }
+      ],
+      "place": [
+        {
+          "type": "descriptive-generic",
+          "weight": 0.6
+        },
+        {
+          "type": "feature-descriptive",
+          "weight": 0.4
+        }
+      ],
+      "house": [
+        {
+          "type": "gens",
+          "weight": 1
+        }
+      ]
+    },
+    "toponymicGenerics": {
+      "settlement": [
+        {
+          "form": "grad",
+          "meaning": "city",
+          "position": "suffix"
+        },
+        {
+          "form": "sk",
+          "meaning": "town",
+          "position": "suffix"
+        },
+        {
+          "form": "ovo",
+          "meaning": "village",
+          "position": "suffix"
+        },
+        {
+          "form": "Nov",
+          "meaning": "new",
+          "position": "prefix"
+        }
+      ],
+      "feature": [
+        {
+          "form": "gora",
+          "meaning": "mountain",
+          "position": "suffix"
+        },
+        {
+          "form": "reka",
+          "meaning": "river",
+          "position": "suffix"
+        },
+        {
+          "form": "les",
+          "meaning": "forest",
+          "position": "suffix"
+        },
+        {
+          "form": "ozero",
+          "meaning": "lake",
+          "position": "suffix"
+        },
+        {
+          "form": "Bel",
+          "meaning": "white",
+          "position": "prefix"
+        },
+        {
+          "form": "Chern",
+          "meaning": "black",
+          "position": "prefix"
+        }
+      ]
+    },
+    "particles": {
+      "patronymic": {
+        "of": "",
+        "genitive": ""
+      },
+      "house": {
+        "kind": "gens",
+        "affix": "-ov"
+      }
+    },
+    "surnameRate": 0.8,
+    "notes": "Dithematic given names, patronymic (-ovich/-ovna), family names in -ov/-ski (feminine -ova/-ska)."
+  },
+  "puritan_english": {
+    "label": "Puritan English naming",
+    "subtitle": "English \xB7 devotional",
+    "contentPolicy": {
+      "lock": [
+        "sacred",
+        "virtue"
+      ]
+    },
+    "genders": {
+      "masculine": {
+        "themes": [
+          "sacred",
+          "virtue"
+        ]
+      },
+      "feminine": {
+        "themes": [
+          "virtue",
+          "sacred"
+        ]
+      },
+      "neutral": {
+        "themes": [
+          "virtue",
+          "sacred"
+        ]
+      }
+    },
+    "patterns": {
+      "personal": [
+        {
+          "type": "single",
+          "weight": 0.9
+        },
+        {
+          "type": "epithet",
+          "weight": 0.1
+        }
+      ],
+      "place": [
+        {
+          "type": "single",
+          "weight": 0.5
+        },
+        {
+          "type": "descriptive-generic",
+          "weight": 0.5
+        }
+      ],
+      "house": [
+        {
+          "type": "occupational",
+          "weight": 0.6
+        },
+        {
+          "type": "locative",
+          "weight": 0.4
+        }
+      ]
+    },
+    "toponymicGenerics": {
+      "settlement": [
+        {
+          "form": "New",
+          "meaning": "new",
+          "position": "prefix"
+        },
+        {
+          "form": "Mount",
+          "meaning": "mount",
+          "position": "prefix"
+        },
+        {
+          "form": "field",
+          "meaning": "field",
+          "position": "suffix"
+        },
+        {
+          "form": "haven",
+          "meaning": "haven",
+          "position": "suffix"
+        }
+      ],
+      "feature": [
+        {
+          "form": "field",
+          "meaning": "field",
+          "position": "suffix"
+        },
+        {
+          "form": "brook",
+          "meaning": "brook",
+          "position": "suffix"
+        }
+      ]
+    },
+    "particles": {
+      "epithet": {
+        "article": "",
+        "position": "after"
+      },
+      "house": {
+        "kind": "occupational"
+      }
+    },
+    "surnameRate": 0.9,
+    "notes": "The given name IS a virtue (Faith, Prudence, Increase); surnames stay ordinary English (occupational/locative)."
+  },
+  "finnic": {
+    "label": "Finnic naming",
+    "subtitle": "Finnic",
+    "contentPolicy": {
+      "favour": [
+        "flora",
+        "forest",
+        "water",
+        "weather",
+        "beast",
+        "ice"
+      ]
+    },
+    "genders": {
+      "masculine": {
+        "themes": [
+          "beast",
+          "forest",
+          "strength",
+          "weather"
+        ],
+        "patronymicAffix": "-poika"
+      },
+      "feminine": {
+        "themes": [
+          "flora",
+          "water",
+          "light",
+          "beauty"
+        ],
+        "patronymicAffix": "-tytar"
+      },
+      "neutral": {
+        "themes": [
+          "forest",
+          "water"
+        ]
+      }
+    },
+    "patterns": {
+      "personal": [
+        {
+          "type": "single",
+          "weight": 0.8
+        },
+        {
+          "type": "dithematic",
+          "weight": 0.2
+        }
+      ],
+      "place": [
+        {
+          "type": "descriptive-generic",
+          "weight": 0.6
+        },
+        {
+          "type": "feature-descriptive",
+          "weight": 0.4
+        }
+      ],
+      "house": [
+        {
+          "type": "occupational",
+          "weight": 1
+        }
+      ]
+    },
+    "toponymicGenerics": {
+      "settlement": [
+        {
+          "form": "la",
+          "meaning": "place of",
+          "position": "suffix"
+        },
+        {
+          "form": "kyla",
+          "meaning": "village",
+          "position": "suffix"
+        }
+      ],
+      "feature": [
+        {
+          "form": "jarvi",
+          "meaning": "lake",
+          "position": "suffix"
+        },
+        {
+          "form": "joki",
+          "meaning": "river",
+          "position": "suffix"
+        },
+        {
+          "form": "maki",
+          "meaning": "hill",
+          "position": "suffix"
+        },
+        {
+          "form": "saari",
+          "meaning": "island",
+          "position": "suffix"
+        },
+        {
+          "form": "vaara",
+          "meaning": "forested hill",
+          "position": "suffix"
+        },
+        {
+          "form": "koski",
+          "meaning": "rapids",
+          "position": "suffix"
+        }
+      ]
+    },
+    "particles": {
+      "patronymic": {
+        "of": "",
+        "genitive": ""
+      },
+      "house": {
+        "kind": "occupational",
+        "affix": "-nen"
+      }
+    },
+    "surnameRate": 0.6,
+    "notes": "Nature single-roots, patronymic (-poika/-tytar), family names in -nen from nature/place."
   }
 };
 
@@ -915,7 +2082,8 @@ function levenshtein(a, b) {
       dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
   return dp[a.length][b.length];
 }
-function gateName(name, culture, parts, sessionNames) {
+function gateName(name, culture, parts, sessionNames, opts = {}) {
+  var _a;
   const lower = name.toLowerCase();
   const els = parts.map((p) => p.element.toLowerCase().replace(/^-/, ""));
   if (new Set(els).size !== els.length) return { pass: false, reason: "element repeated" };
@@ -930,7 +2098,8 @@ function gateName(name, culture, parts, sessionNames) {
   if (NAME_BLOCKLIST.some((b) => lower.includes(b))) return { pass: false, reason: "connotation collision" };
   const sylls = syllabify(lower).length;
   const [lo, hi] = culture.syllableRange;
-  const slack = parts.length === 2 && parts.every((p) => p.slot === "start" || p.slot === "end") && parts[0].element.length >= 3 ? 1 : 0;
+  const legacySlack = parts.length === 2 && parts.every((p) => p.slot === "start" || p.slot === "end") && parts[0].element.length >= 3 ? 1 : 0;
+  const slack = ((_a = opts.rootCount) != null ? _a : 0) >= 2 ? Math.min(opts.rootCount - 1, 2) : legacySlack;
   if (sylls < lo || sylls > hi + slack) return { pass: false, reason: "length outside profile" };
   if (sessionNames.has(lower)) return { pass: false, reason: "duplicate in batch" };
   for (const r of culture.registry) {
@@ -1025,6 +2194,7 @@ function seedCulture(traits) {
     summary: "",
     defaultGeneration: "mixed"
   };
+  if (traits.traditionId && NAMING_TRADITIONS[traits.traditionId]) culture.traditionId = traits.traditionId;
   const packs = new Set(traits.packs);
   const envPack = ENV_DEFAULT_PACK[traits.environment];
   if (envPack) packs.add(envPack);
@@ -1096,6 +2266,26 @@ for (const [packName, pack] of Object.entries(SEMANTIC_PACKS)) {
       TAG_TO_CONCEPTS.get(t).add(concept);
     }
   }
+}
+function resolveTokens(tokens) {
+  const out = /* @__PURE__ */ new Set();
+  for (const t of tokens) {
+    if (SEMANTIC_PACKS[t]) {
+      for (const c of SEMANTIC_PACKS[t].concepts) out.add(c.concept);
+    } else if (TAG_TO_CONCEPTS.has(t)) {
+      for (const c of TAG_TO_CONCEPTS.get(t)) out.add(c);
+    } else if (ALL_CONCEPTS.has(t)) out.add(t);
+  }
+  return out;
+}
+function policyPool(policy) {
+  var _a, _b, _c;
+  const inc = [...(_a = policy.favour) != null ? _a : [], ...(_b = policy.lock) != null ? _b : []];
+  const pool = inc.length ? resolveTokens(inc) : /* @__PURE__ */ new Set();
+  if ((_c = policy.exclude) == null ? void 0 : _c.length) {
+    for (const c of resolveTokens(policy.exclude)) pool.delete(c);
+  }
+  return pool;
 }
 function endingLeanScore(end, lean) {
   const core = end.replace(/^-/, "").toLowerCase();
@@ -1311,6 +2501,220 @@ function regenerateClassEndings(culture, id, lean) {
 function classSpecimens(culture, classId, n = 2) {
   return generateBatch(culture, "personal", n, void 0, classId, rngFrom(`${culture.seed}::class-sample::${classId}`)).map((g) => g.gloss ? `${g.name} (${g.gloss})` : g.name);
 }
+function pickFrom(rng, set) {
+  return pick(rng, [...set].sort());
+}
+function ensureConceptsMinted(culture, concepts) {
+  var _a, _b;
+  const existingByMeaning = new Map(culture.roots.map((r) => [r.meaning, r]));
+  const forms = culture.roots.map((r) => r.form);
+  let added = false;
+  for (const concept of concepts) {
+    if (existingByMeaning.has(concept)) continue;
+    const form = mintForm(culture, concept, forms);
+    forms.push(form);
+    const root = {
+      form,
+      meaning: concept,
+      origin: (_a = CONCEPT_ORIGIN.get(concept)) != null ? _a : "tradition",
+      weight: 1,
+      tags: (_b = CONCEPT_TAGS.get(concept)) != null ? _b : []
+    };
+    culture.roots.push(root);
+    existingByMeaning.set(concept, root);
+    added = true;
+  }
+  return added;
+}
+function formOf(culture, concept) {
+  const r = culture.roots.find((r2) => r2.meaning === concept);
+  return r ? r.form : mintForm(culture, concept, culture.roots.map((r2) => r2.form));
+}
+function intersectSets(a, b) {
+  const out = /* @__PURE__ */ new Set();
+  for (const x of a) if (b.has(x)) out.add(x);
+  return out;
+}
+function weightedPatternType(rng, patterns) {
+  const total = patterns.reduce((t, p) => t + p.weight, 0);
+  let x = rng() * total;
+  for (const p of patterns) {
+    x -= p.weight;
+    if (x <= 0) return p.type;
+  }
+  return patterns[patterns.length - 1].type;
+}
+function traditionGenderPool(tradition, gender, content) {
+  var _a, _b;
+  const themes = (_b = (_a = tradition.genders[gender]) == null ? void 0 : _a.themes) != null ? _b : [];
+  const resolved = themes.length ? resolveTokens(themes) : /* @__PURE__ */ new Set();
+  return resolved.size > 0 ? resolved : content;
+}
+function buildGiven(rng, culture, tradition, content, gender) {
+  var _a;
+  const type = weightedPatternType(rng, tradition.patterns.personal);
+  const gp = traditionGenderPool(tradition, gender, content);
+  if (type === "dithematic") {
+    const c1 = pickFrom(rng, content);
+    const c2 = pickFrom(rng, gp);
+    const f1 = formOf(culture, c1);
+    const f2raw = formOf(culture, c2).replace(/-/g, "").toLowerCase();
+    return {
+      headWord: cap(f1) + f2raw,
+      parts: [{ slot: "start", element: f1 }, { slot: "end", element: f2raw }],
+      gloss: `${c1}-${c2}`
+    };
+  }
+  if (type === "theophoric" && ((_a = tradition.particles) == null ? void 0 : _a.theophoric)) {
+    const sacBase = resolveTokens(["sacred", "celestial"]);
+    const sacIntersect = intersectSets(sacBase, content);
+    const sac = sacIntersect.size > 0 ? sacIntersect : resolveTokens(["sacred"]);
+    const s = pickFrom(rng, sac);
+    const relations = tradition.particles.theophoric.relations;
+    const rk = pick(rng, Object.keys(relations));
+    const f2 = formOf(culture, s);
+    return {
+      headWord: cap(f2) + relations[rk],
+      parts: [{ slot: "start", element: f2 }, { slot: "end", element: "-" + relations[rk] }],
+      gloss: `${s}-${rk}`
+    };
+  }
+  const c = pickFrom(rng, gp);
+  const f = formOf(culture, c);
+  return { headWord: cap(f), parts: [{ slot: "start", element: f }], gloss: c };
+}
+function buildHouseWord(rng, culture, content, type, hpart) {
+  var _a, _b, _c;
+  if (type === "clan" || type === "clan-patronymic") {
+    const c2 = pickFrom(rng, content);
+    const f2 = formOf(culture, c2);
+    const prefix = (_a = hpart.prefix) != null ? _a : "Mac";
+    const text2 = prefix + cap(f2);
+    return { text: text2, headWord: text2, parts: [{ slot: "start", element: prefix }, { slot: "end", element: "-" + f2 }] };
+  }
+  if (type === "occupational") {
+    const craft = resolveTokens(["craft", "trade"]);
+    const pool = craft.size > 0 ? craft : content;
+    const c2 = pickFrom(rng, pool);
+    const f2 = formOf(culture, c2);
+    const affix2 = ((_b = hpart.affix) != null ? _b : "").replace(/^-/, "");
+    const text2 = cap(f2) + affix2;
+    const parts2 = affix2 ? [{ slot: "start", element: f2 }, { slot: "end", element: "-" + affix2 }] : [{ slot: "start", element: f2 }];
+    return { text: text2, headWord: text2, parts: parts2 };
+  }
+  if (type === "locative") {
+    const c2 = pickFrom(rng, content);
+    const f2 = formOf(culture, c2);
+    const text2 = "of " + cap(f2);
+    return { text: text2, headWord: cap(f2), parts: [{ slot: "start", element: f2 }] };
+  }
+  const c = pickFrom(rng, content);
+  const f = formOf(culture, c);
+  const affix = ((_c = hpart.affix) != null ? _c : "").replace(/^-/, "");
+  const text = cap(f) + affix;
+  const parts = affix ? [{ slot: "start", element: f }, { slot: "end", element: "-" + affix }] : [{ slot: "start", element: f }];
+  return { text, headWord: text, parts };
+}
+function buildSurname(rng, culture, tradition, content, gender) {
+  var _a, _b, _c, _d;
+  const genderProfile = tradition.genders[gender];
+  const affix = genderProfile == null ? void 0 : genderProfile.patronymicAffix;
+  if (affix && ((_a = tradition.particles) == null ? void 0 : _a.patronymic)) {
+    const parentConcept = pickFrom(rng, content);
+    const parentForm = formOf(culture, parentConcept);
+    if (affix.startsWith("-")) {
+      const genitive = (_b = tradition.particles.patronymic.genitive) != null ? _b : "";
+      const text = cap(parentForm) + genitive + affix.slice(1);
+      return { text };
+    }
+    return { text: affix + " " + cap(parentForm) };
+  }
+  const housePatterns = tradition.patterns.house.length ? tradition.patterns.house : [{ type: "founder-line", weight: 1 }];
+  const type = housePatterns[0].type;
+  const hpart = (_d = (_c = tradition.particles) == null ? void 0 : _c.house) != null ? _d : {};
+  return buildHouseWord(rng, culture, content, type, hpart);
+}
+function buildTraditionPersonal(rng, culture, tradition, gender) {
+  var _a, _b, _c, _d;
+  const content = policyPool(tradition.contentPolicy);
+  const given = buildGiven(rng, culture, tradition, content, gender);
+  const words = [given.headWord];
+  if (rng() < ((_a = tradition.surnameRate) != null ? _a : 0)) {
+    words.push(buildSurname(rng, culture, tradition, content, gender).text);
+  }
+  if (tradition.patterns.personal.some((p) => p.type === "epithet") && rng() < 0.4) {
+    const article = (_d = (_c = (_b = tradition.particles) == null ? void 0 : _b.epithet) == null ? void 0 : _c.article) != null ? _d : "";
+    const traitBase = resolveTokens(["light", "beast", "virtue", "strength"]);
+    const traitIntersect = intersectSets(traitBase, content);
+    const traitPool = traitIntersect.size > 0 ? traitIntersect : content;
+    const c = pickFrom(rng, traitPool);
+    const traitCap = cap(formOf(culture, c));
+    words.push((article + " " + traitCap).trim());
+  }
+  return { name: words.join(" "), headWord: given.headWord, parts: given.parts, gloss: given.gloss };
+}
+function applyGeneric(baseForm, g) {
+  const s = g.position === "suffix" ? cap(baseForm) + g.form : cap(g.form) + baseForm.toLowerCase();
+  return s.length ? s[0].toUpperCase() + s.slice(1) : s;
+}
+function buildTraditionPlace(rng, culture, tradition, placeType) {
+  var _a;
+  const content = policyPool(tradition.contentPolicy);
+  const genericsKey = placeType === "feature" || placeType === "settlement" ? placeType : null;
+  const gens = genericsKey ? (_a = tradition.toponymicGenerics) == null ? void 0 : _a[genericsKey] : void 0;
+  if (gens && gens.length > 0) {
+    const g = pick(rng, gens);
+    const baseConcept2 = pickFrom(rng, content);
+    const baseForm2 = formOf(culture, baseConcept2);
+    const name2 = applyGeneric(baseForm2, g);
+    const parts = g.position === "suffix" ? [{ slot: "start", element: baseForm2 }, { slot: "end", element: "-" + g.form }] : [{ slot: "start", element: g.form }, { slot: "end", element: "-" + baseForm2 }];
+    return { name: name2, headWord: name2, parts, gloss: `${baseConcept2} + '${g.form}' (${g.meaning})` };
+  }
+  const baseConcept = pickFrom(rng, content);
+  const baseForm = formOf(culture, baseConcept);
+  const name = cap(baseForm);
+  return { name, headWord: name, parts: [{ slot: "start", element: baseForm }], gloss: baseConcept };
+}
+function buildTraditionHouse(rng, culture, tradition) {
+  var _a, _b;
+  const content = policyPool(tradition.contentPolicy);
+  const housePatterns = tradition.patterns.house.length ? tradition.patterns.house : [{ type: "founder-line", weight: 1 }];
+  const type = housePatterns[0].type;
+  const hpart = (_b = (_a = tradition.particles) == null ? void 0 : _a.house) != null ? _b : {};
+  const h = buildHouseWord(rng, culture, content, type, hpart);
+  return { name: h.text, headWord: h.headWord, parts: h.parts, gloss: type };
+}
+function traditionConceptUniverse(tradition) {
+  var _a;
+  const out = policyPool(tradition.contentPolicy);
+  for (const g of Object.values(tradition.genders)) {
+    if ((_a = g == null ? void 0 : g.themes) == null ? void 0 : _a.length) for (const c of resolveTokens(g.themes)) out.add(c);
+  }
+  for (const c of resolveTokens(["sacred", "celestial"])) out.add(c);
+  for (const c of resolveTokens(["light", "beast", "virtue", "strength"])) out.add(c);
+  return out;
+}
+function generateTraditionBatch(culture, tradition, category, count, gender = "neutral", placeType = "settlement", rng = rngFrom(`${culture.seed}::tradition-batch::${Date.now()}::${Math.random()}`)) {
+  ensureConceptsMinted(culture, traditionConceptUniverse(tradition));
+  const out = [];
+  const session = /* @__PURE__ */ new Set();
+  let attempts = 0;
+  while (out.length < count && attempts++ < count * 40) {
+    const built = category === "personal" ? buildTraditionPersonal(rng, culture, tradition, gender) : category === "place" ? buildTraditionPlace(rng, culture, tradition, placeType) : buildTraditionHouse(rng, culture, tradition);
+    if (session.has(built.name.toLowerCase())) continue;
+    const gate = gateName(built.headWord, culture, built.parts, session);
+    if (!gate.pass) continue;
+    session.add(built.name.toLowerCase());
+    out.push({
+      name: built.name,
+      pronunciation: pronounce(built.headWord, culture.stress),
+      parts: built.parts,
+      category,
+      gloss: built.gloss
+    });
+  }
+  return out;
+}
 function assemble(rng, culture, category, opts = {}) {
   var _a;
   const { start, middle } = culture.elements;
@@ -1333,8 +2737,9 @@ function assemble(rng, culture, category, opts = {}) {
   const name = body[0].toUpperCase() + body.slice(1).toLowerCase();
   return { name, parts };
 }
-function weightedRoot(rng, roots, exclude) {
-  let pool = roots.filter((r) => r !== exclude);
+function weightedRoot(rng, roots, exclude = []) {
+  let pool = roots.filter((r) => !exclude.some((x2) => x2.meaning === r.meaning));
+  if (pool.length === 0) pool = roots.slice();
   const short = pool.filter((r) => syllabify(r.form).length <= 2);
   if (short.length >= 6) pool = short;
   const total = pool.reduce((t, r) => t + r.weight, 0);
@@ -1371,15 +2776,31 @@ function assembleMeaning(rng, culture, opts = {}) {
   const n = Math.min(pickRootCount(rng, culture.register), Math.max(1, pool.length));
   const picked = [];
   for (let i = 0; i < n; i++) {
-    const r = weightedRoot(rng, pool, picked[picked.length - 1]);
+    const r = weightedRoot(rng, pool, picked);
     picked.push(r);
   }
-  let body = picked[0].form.toLowerCase();
-  const parts = [{ slot: "start", element: picked[0].form }];
+  const compound = picked.length >= 2;
+  const clipStem = (form, maxSyl) => {
+    const syls = syllabify(form.toLowerCase());
+    return syls.slice(0, maxSyl).join("") || form.toLowerCase();
+  };
+  const headStem = compound ? clipStem(picked[0].form, 2) : picked[0].form.toLowerCase();
+  let body = headStem;
+  const parts = [
+    { slot: "start", element: compound ? cap(headStem) : picked[0].form }
+  ];
   for (let i = 1; i < picked.length; i++) {
-    const next = picked[i].form.toLowerCase();
-    body = joinForms(rng, body, next);
-    parts.push({ slot: i === picked.length - 1 && !((_b = opts.ends) == null ? void 0 : _b.length) ? "end" : "middle", element: picked[i].form });
+    const isLast = i === picked.length - 1;
+    let stem = clipStem(picked[i].form, 1);
+    for (let k = Math.min(3, stem.length - 1); k >= 2; k--) {
+      if (body.slice(-k) === stem.slice(0, k)) {
+        stem = stem.slice(k);
+        break;
+      }
+    }
+    if (!stem) stem = clipStem(picked[i].form, 1);
+    body = joinForms(rng, body, stem);
+    parts.push({ slot: isLast && !((_b = opts.ends) == null ? void 0 : _b.length) ? "end" : "middle", element: stem });
   }
   const endPool = ((_c = opts.ends) == null ? void 0 : _c.length) ? opts.ends : culture.elements.end;
   const endEl = pick(rng, endPool);
@@ -1440,7 +2861,7 @@ function generateBatch(culture, category, count, mode, classNameOrRng, rngArg) {
         ends,
         lengthLean: cls == null ? void 0 : cls.lengthLean
       });
-      const gate = gateName(built.name, culture, built.parts, session);
+      const gate = gateName(built.name, culture, built.parts, session, { rootCount: built.roots.length });
       if (!gate.pass) continue;
       session.add(built.name.toLowerCase());
       out.push({
@@ -1561,6 +2982,7 @@ function reverseSeedCulture(cultureName, pastedNames, packsOrTraits = []) {
     summary: "",
     defaultGeneration: "mixed"
   };
+  if (traits.traditionId && NAMING_TRADITIONS[traits.traditionId]) culture.traditionId = traits.traditionId;
   const semanticPacks = new Set((_d = traits.packs) != null ? _d : []);
   const envPack = ENV_DEFAULT_PACK[env];
   if (envPack) semanticPacks.add(envPack);
@@ -1855,7 +3277,117 @@ function deriveCulture(parent, name, driftLevel, driftPackIds, overrides = {}, s
     driftPackIds,
     driftMode: "family"
   };
+  if (parent.traditionId) culture.traditionId = parent.traditionId;
   if ((_d = overrides.packs) == null ? void 0 : _d.length) {
+    applySemanticPacks(culture, [.../* @__PURE__ */ new Set([...culture.appliedPacks, ...overrides.packs])]);
+  }
+  seedGenderClasses(culture);
+  refreshSamples(culture);
+  culture.summary = oneBreath(culture);
+  return culture;
+}
+function mergeCultures(parents, name, driftLevel, driftPackIds, overrides = {}, spellingMode = "phonetic") {
+  var _a, _b, _c, _d, _e, _f, _g;
+  if (parents.length < 2) throw new Error("mergeCultures requires at least two parents");
+  const packs = driftPackIds.map((id) => DRIFT_PACKS[id]).filter((p) => !!p);
+  const seed = `${name}::merge::${parents.map((p) => p.id).join("+")}::${Date.now().toString(36)}`;
+  const rng = rngFrom(seed + "::merge");
+  const mergeSlot = (slot, targetSize) => {
+    const per = Math.max(1, Math.round(targetSize / parents.length));
+    const pooled = parents.flatMap((p) => sample(rng, p.elements[slot], per));
+    const seen = /* @__PURE__ */ new Set();
+    const out = pooled.filter((el) => {
+      const k = el.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    if (out.length < targetSize) {
+      const rest = parents.flatMap((p) => p.elements[slot]).filter((el) => !seen.has(el.toLowerCase()));
+      out.push(...sample(rng, rest, targetSize - out.length));
+    }
+    return out.slice(0, targetSize);
+  };
+  const elements = {
+    start: mergeSlot("start", 10),
+    middle: mergeSlot("middle", 8),
+    end: mergeSlot("end", 5)
+  };
+  const byMeaning = /* @__PURE__ */ new Map();
+  for (const p of parents) {
+    for (const r of p.roots) {
+      if (!byMeaning.has(r.meaning)) byMeaning.set(r.meaning, []);
+      byMeaning.get(r.meaning).push(r);
+    }
+  }
+  const roots = [];
+  for (const [meaning, variants] of byMeaning) {
+    if (variants.length === 1) {
+      roots.push({ ...variants[0] });
+      continue;
+    }
+    const [a, b] = sample(rng, variants, 2);
+    const sylA = syllabify(a.form), sylB = syllabify(b.form);
+    const cutA = Math.max(1, Math.floor(sylA.length / 2));
+    const cutB = Math.floor(sylB.length / 2);
+    let blended = sylA.slice(0, cutA).join("") + sylB.slice(cutB).join("");
+    blended = blended.replace(/[aeiou]{3,}/g, (m) => m.slice(0, 2));
+    if (blended.length < 3) blended = a.form;
+    roots.push({
+      form: blended[0].toUpperCase() + blended.slice(1).toLowerCase(),
+      meaning,
+      origin: `${a.origin}+${b.origin}`,
+      weight: Math.min(3, Math.max(a.weight, b.weight)),
+      tags: [.../* @__PURE__ */ new Set([...(_a = a.tags) != null ? _a : [], ...(_b = b.tags) != null ? _b : []])]
+      // ?? guards roots saved before tags existed
+    });
+  }
+  const modeOf = (values) => {
+    const counts = /* @__PURE__ */ new Map();
+    for (const v of values) {
+      const k = String(v);
+      const e = counts.get(k);
+      if (e) e.n++;
+      else counts.set(k, { v, n: 1 });
+    }
+    const max = Math.max(...[...counts.values()].map((e) => e.n));
+    const tied = [...counts.values()].filter((e) => e.n === max).map((e) => e.v);
+    return pick(rng, tied);
+  };
+  const syllLo = Math.min(...parents.map((p) => p.syllableRange[0]));
+  const syllHi = Math.max(...parents.map((p) => p.syllableRange[1]));
+  const culture = {
+    id: seed,
+    name,
+    seed,
+    mood: modeOf(parents.map((p) => p.mood)),
+    register: modeOf(parents.map((p) => p.register)),
+    familiarity: modeOf(parents.map((p) => p.familiarity)),
+    environment: (_c = overrides.environment) != null ? _c : parents[0].environment,
+    elements,
+    middleChance: parents.reduce((t, p) => t + p.middleChance, 0) / parents.length,
+    syllableRange: [syllLo, Math.max(syllLo, syllHi)],
+    stress: modeOf(parents.map((p) => p.stress)),
+    roots,
+    appliedPacks: [...new Set(parents.flatMap((p) => p.appliedPacks))],
+    registry: [],
+    summary: "",
+    defaultGeneration: (_e = (_d = parents.find((p) => p.defaultGeneration)) == null ? void 0 : _d.defaultGeneration) != null ? _e : "mixed",
+    parentIds: parents.map((p) => p.id),
+    generation: Math.max(...parents.map((p) => {
+      var _a2;
+      return (_a2 = p.generation) != null ? _a2 : 0;
+    })) + 1,
+    driftLevel,
+    driftPackIds,
+    driftMode: "family-contact"
+  };
+  const inheritedTradition = (_f = parents.find((p) => p.traditionId)) == null ? void 0 : _f.traditionId;
+  if (inheritedTradition) culture.traditionId = inheritedTradition;
+  const intensity = DRIFT_PRESETS[driftLevel] * 0.5;
+  culture.elements = driftElementSet(rng, culture.elements, packs, intensity);
+  culture.roots = culture.roots.map((r) => ({ ...r, form: driftRootForm(rng, r, packs, intensity, spellingMode) }));
+  if ((_g = overrides.packs) == null ? void 0 : _g.length) {
     applySemanticPacks(culture, [.../* @__PURE__ */ new Set([...culture.appliedPacks, ...overrides.packs])]);
   }
   seedGenderClasses(culture);
@@ -2026,6 +3558,11 @@ function renderManagedInner(culture, allCultures) {
   lines.push("");
   if ((_b = culture.fromNames) == null ? void 0 : _b.length) {
     lines.push(`Seeded from your own names: ${culture.fromNames.join(", ")}.`);
+    lines.push("");
+  }
+  const tradition = culture.traditionId ? NAMING_TRADITIONS[culture.traditionId] : void 0;
+  if (tradition) {
+    lines.push(`Naming tradition: ${tradition.label}.`);
     lines.push("");
   }
   const parents = ((_c = culture.parentIds) != null ? _c : []).map((id) => allCultures.find((c) => c.id === id)).filter((c) => !!c);
@@ -2672,6 +4209,7 @@ var LanguageForgePlugin = class extends import_obsidian.Plugin {
   constructor() {
     super(...arguments);
     this.data = { settings: { ...DEFAULT_SETTINGS }, cultures: [], contactEdges: [] };
+    this.dataChangeListeners = /* @__PURE__ */ new Set();
   }
   async onload() {
     var _a, _b, _c;
@@ -2924,10 +4462,27 @@ var LanguageForgePlugin = class extends import_obsidian.Plugin {
     }
     if (file || glossFile) await this.writeCultureNote(culture);
   }
+  /** Subscribe to culture-data changes (create / edit / rename). Returns an unsubscribe fn. */
+  onDataChanged(fn) {
+    this.dataChangeListeners.add(fn);
+    return () => {
+      this.dataChangeListeners.delete(fn);
+    };
+  }
+  notifyDataChanged() {
+    for (const fn of this.dataChangeListeners) {
+      try {
+        fn();
+      } catch (e) {
+        console.error("languageForge: data-change listener failed", e);
+      }
+    }
+  }
   upsertCulture(culture) {
     const i = this.data.cultures.findIndex((c) => c.id === culture.id);
     if (i >= 0) this.data.cultures[i] = culture;
     else this.data.cultures.push(culture);
+    this.notifyDataChanged();
   }
 };
 var MOODS = [
@@ -2965,6 +4520,13 @@ var CONTACT_STRENGTHS = [
   { value: 0.8, label: "Heavy" }
 ];
 var CONTACT_DOMAINS = ["administration", "religion", "warfare", "trade", "place-features"];
+function addTraditionSetting(parent, current, onChange) {
+  new import_obsidian.Setting(parent).setName("Naming tradition").setDesc("Optional. Shapes names like a real-world culture's: two-part given names, patronymics, epithets, and place-name endings. None keeps the plain generator.").addDropdown((d) => {
+    d.addOption("", "None (plain generator)");
+    for (const [id, t] of Object.entries(NAMING_TRADITIONS)) d.addOption(id, t.label);
+    d.setValue(current && NAMING_TRADITIONS[current] ? current : "").onChange((v) => onChange(v || void 0));
+  });
+}
 function culturesByGeneration(cultures) {
   var _a, _b;
   const map = /* @__PURE__ */ new Map();
@@ -3028,8 +4590,9 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
     this.pasted = "";
     this.editDescriptions = /* @__PURE__ */ new Map();
     this.editGen = null;
-    // Child tab — branch (derive) or contact (directed borrowing)
+    // Child tab — branch (derive), contact (directed borrowing) or blend (two+ parents -> one child)
     this.childMode = "branch";
+    this.blendParentIds = /* @__PURE__ */ new Set();
     this.branchParentId = "";
     this.childName = "";
     this.childDriftLevel = "sister";
@@ -3149,7 +4712,8 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
         register: this.traits.register,
         familiarity: this.traits.familiarity,
         environment: this.traits.environment,
-        packs: [...this.traits.packs]
+        packs: [...this.traits.packs],
+        traditionId: this.traits.traditionId
       });
       this.close();
       new CultureCardModal(this.app, this.plugin, culture, true).open();
@@ -3180,6 +4744,7 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
       for (const e of ENVIRONMENTS) d.addOption(e, e === "none" ? "None in particular" : e[0].toUpperCase() + e.slice(1));
       d.setValue(this.traits.environment).onChange((v) => this.traits.environment = v);
     });
+    addTraditionSetting(parent, this.traits.traditionId, (id) => this.traits.traditionId = id);
     new import_obsidian.Setting(parent).setName("Word themes (optional)").setDesc("Core words \u2014 kinship, virtues, nature \u2014 are always on. Stack themes to tilt what names mean.");
     for (const packName of Object.keys(SEMANTIC_PACKS)) {
       if (!SEMANTIC_PACKS[packName].additive) continue;
@@ -3195,7 +4760,7 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
   renderChildTab(parent, footer) {
     if (!this.childDriftPackTouched) this.childDriftPackId = this.defaultChildPack();
     parent.createEl("p", {
-      text: "Language aging drifts one parent's sounds into a descendant. Language intermixing connects two existing languages: a donor lends vocabulary, reshaped to fit the borrower's mouth.",
+      text: "Language aging drifts one parent's sounds into a descendant. Language blending fuses two or more parents into a new mixed language. Language intermixing connects two existing languages: a donor lends vocabulary, reshaped to fit the borrower's mouth.",
       cls: "lf-hint"
     });
     const buttons = new import_obsidian.Setting(footer);
@@ -3205,8 +4770,9 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
       return;
     }
     const genGroups = culturesByGeneration(this.plugin.data.cultures);
-    new import_obsidian.Setting(parent).setName("Mode").setDesc("Language aging creates a new language. Language intermixing links two existing ones without minting a third.").addDropdown((d) => {
+    new import_obsidian.Setting(parent).setName("Mode").setDesc("Aging and blending each create a new language. Intermixing links two existing ones without minting a third.").addDropdown((d) => {
       d.addOption("branch", "Language aging");
+      d.addOption("blend", "Language blending (two parents, one child)");
       d.addOption("contact", "Language intermixing");
       d.setValue(this.childMode).onChange((v) => {
         this.childMode = v;
@@ -3217,6 +4783,10 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
     });
     if (this.childMode === "contact") {
       this.renderChildContact(parent, buttons);
+      return;
+    }
+    if (this.childMode === "blend") {
+      this.renderChildBlend(parent, buttons);
       return;
     }
     new import_obsidian.Setting(parent).setName("Parent language").setDesc("Grouped by generation \u2014 Gen 0 are roots, higher gens are descendants.").addDropdown((d) => {
@@ -3236,6 +4806,35 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
       d.setValue(this.branchParentId);
       d.onChange((v) => this.branchParentId = v);
     });
+    this.mountChildCommonControls(parent);
+    buttons.addButton((b) => b.setButtonText("Derive language").setCta().onClick(() => {
+      const overrides = this.childOverrides();
+      const parentCulture = this.plugin.data.cultures.find((c) => c.id === this.branchParentId);
+      if (!parentCulture) {
+        new import_obsidian.Notice("Pick a parent language first.");
+        return;
+      }
+      let name = this.childName.trim();
+      if (!name) name = mintChildDisplayName(parentCulture, this.plugin.data.cultures);
+      else if (this.plugin.data.cultures.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+        new import_obsidian.Notice("A culture with that name already exists.");
+        return;
+      }
+      const culture = deriveCulture(
+        parentCulture,
+        name,
+        this.childDriftLevel,
+        [this.childDriftPackId],
+        overrides,
+        this.childSpellingMode
+      );
+      this.close();
+      new CultureCardModal(this.app, this.plugin, culture, true).open();
+    }));
+  }
+  /** Name / drift / sound-change pack / spelling / environment — shared by aging and blending;
+   *  both bind the same this.child* fields. */
+  mountChildCommonControls(parent) {
     new import_obsidian.Setting(parent).setName("New language name").setDesc("Optional. Leave blank to mint a name from the parent tongue's generator.").addText((t) => t.setPlaceholder("Blank \u2192 auto from generator").setValue(this.childName).onChange((v) => this.childName = v.trim()));
     new import_obsidian.Setting(parent).setName("Drift").setDesc("How far the branch has diverged from its parent.").addDropdown((d) => {
       for (const lvl of DRIFT_LEVELS) d.addOption(lvl.value, lvl.label);
@@ -3265,30 +4864,62 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
       for (const e of ENVIRONMENTS) d.addOption(e, e === "none" ? "None in particular" : e[0].toUpperCase() + e.slice(1));
       d.setValue(this.childEnvironment).onChange((v) => this.childEnvironment = v);
     });
-    buttons.addButton((b) => b.setButtonText("Derive language").setCta().onClick(() => {
+  }
+  /** Environment choice -> overrides for deriveCulture / mergeCultures. */
+  childOverrides() {
+    const overrides = {};
+    if (this.childEnvironment !== "none") {
+      overrides.environment = this.childEnvironment;
       const envPack = ENV_DEFAULT_PACK[this.childEnvironment];
-      const overrides = {};
-      if (this.childEnvironment !== "none") {
-        overrides.environment = this.childEnvironment;
-        if (envPack) overrides.packs = [envPack];
+      if (envPack) overrides.packs = [envPack];
+    }
+    return overrides;
+  }
+  /** Blend: two or more parents fuse into one new language (mergeCultures). */
+  renderChildBlend(parent, buttons) {
+    const cultures = this.plugin.data.cultures;
+    if (cultures.length < 2) {
+      parent.createEl("p", {
+        text: "Blending needs at least two languages. Create another one first.",
+        cls: "lf-hint"
+      });
+      return;
+    }
+    for (const id of [...this.blendParentIds]) {
+      if (!cultures.some((c) => c.id === id)) this.blendParentIds.delete(id);
+    }
+    parent.createEl("p", {
+      text: "Pick two or more parents. Their sounds are pooled, words they share blend into hybrid forms, and a light settling drift runs on top.",
+      cls: "lf-hint"
+    });
+    for (const group of culturesByGeneration(cultures)) {
+      new import_obsidian.Setting(parent).setName(`Gen ${group.gen}`).setHeading();
+      for (const c of group.cultures) {
+        new import_obsidian.Setting(parent).setName(c.name).setDesc(c.summary || "").addToggle((t) => t.setValue(this.blendParentIds.has(c.id)).onChange((on) => {
+          if (on) this.blendParentIds.add(c.id);
+          else this.blendParentIds.delete(c.id);
+        }));
       }
-      const parentCulture = this.plugin.data.cultures.find((c) => c.id === this.branchParentId);
-      if (!parentCulture) {
-        new import_obsidian.Notice("Pick a parent language first.");
+    }
+    this.mountChildCommonControls(parent);
+    buttons.addButton((b) => b.setButtonText("Blend the languages").setCta().onClick(() => {
+      const parents = [...this.blendParentIds].map((id) => this.plugin.data.cultures.find((c) => c.id === id)).filter((c) => !!c);
+      if (parents.length < 2) {
+        new import_obsidian.Notice("Pick at least two parent languages.");
         return;
       }
       let name = this.childName.trim();
-      if (!name) name = mintChildDisplayName(parentCulture, this.plugin.data.cultures);
+      if (!name) name = mintChildDisplayName(parents[0], this.plugin.data.cultures);
       else if (this.plugin.data.cultures.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
         new import_obsidian.Notice("A culture with that name already exists.");
         return;
       }
-      const culture = deriveCulture(
-        parentCulture,
+      const culture = mergeCultures(
+        parents,
         name,
         this.childDriftLevel,
         [this.childDriftPackId],
-        overrides,
+        this.childOverrides(),
         this.childSpellingMode
       );
       this.close();
@@ -3812,6 +5443,11 @@ var NameClassesModal = class extends import_obsidian.Modal {
         await this.save();
       });
     });
+    addTraditionSetting(contentEl, this.culture.traditionId, (id) => {
+      if (id) this.culture.traditionId = id;
+      else delete this.culture.traditionId;
+      void this.save().then(() => this.render());
+    });
     for (const cls of (_a = this.culture.classes) != null ? _a : []) {
       if (this.culture.gendered === false && cls.kind === "gender" && (cls.id === "feminine" || cls.id === "masculine")) {
         continue;
@@ -4101,14 +5737,19 @@ var AgeCultureModal = class extends import_obsidian.Modal {
 var FamilyTreeModal = class extends import_obsidian.Modal {
   constructor(app, plugin) {
     super(app);
+    this.unsubscribe = null;
     this.plugin = plugin;
   }
   onOpen() {
     this.modalEl.addClass("lf-languages-modal");
     this.modalEl.addClass("lf-family-tree-modal");
+    this.unsubscribe = this.plugin.onDataChanged(() => this.render());
     this.render();
   }
   onClose() {
+    var _a;
+    (_a = this.unsubscribe) == null ? void 0 : _a.call(this);
+    this.unsubscribe = null;
     this.contentEl.empty();
   }
   render() {
@@ -4147,15 +5788,39 @@ var FamilyTreeModal = class extends import_obsidian.Modal {
   }
 };
 function hubSelectorsFor(culture) {
+  var _a, _b;
   ensureCultureClasses(culture);
   const out = [];
   for (const cls of visibleClasses(culture)) {
     out.push({ id: `class:${cls.id}`, label: cls.label, sel: { kind: "class", classId: cls.id } });
   }
   out.push({ id: "cat:house", label: "houses", sel: { kind: "category", category: "house" } });
-  out.push({ id: "cat:place", label: "places", sel: { kind: "category", category: "place", placeType: "settlement" } });
+  const placeTypesMatter = ((_b = (_a = culture.parentIds) == null ? void 0 : _a.length) != null ? _b : 0) > 0 || !!culture.traditionId;
+  if (placeTypesMatter) {
+    out.push({ id: "cat:place", label: "places: settlements", sel: { kind: "category", category: "place", placeType: "settlement" } });
+    out.push({ id: "cat:place:kingdom", label: "places: kingdoms", sel: { kind: "category", category: "place", placeType: "kingdom" } });
+    out.push({ id: "cat:place:continent", label: "places: continents", sel: { kind: "category", category: "place", placeType: "continent" } });
+    out.push({ id: "cat:place:feature", label: "places: rivers, peaks and other features", sel: { kind: "category", category: "place", placeType: "feature" } });
+  } else {
+    out.push({ id: "cat:place", label: "places", sel: { kind: "category", category: "place", placeType: "settlement" } });
+  }
   out.push({ id: "cat:title", label: "titles", sel: { kind: "category", category: "title" } });
   return out;
+}
+function traditionGenderFor(culture, classId) {
+  var _a;
+  const cls = (_a = culture.classes) == null ? void 0 : _a.find((c) => c.id === classId);
+  if (!cls || cls.kind !== "gender") return null;
+  return cls.id === "masculine" || cls.id === "feminine" ? cls.id : "neutral";
+}
+function withMintPersist(plugin, culture, run) {
+  const before = culture.roots.length;
+  const result = run();
+  if (culture.roots.length !== before) {
+    plugin.upsertCulture(culture);
+    void plugin.persist();
+  }
+  return result;
 }
 function hubPackOptions(cultures) {
   const out = [];
@@ -4176,12 +5841,24 @@ function runHubBatch(plugin, culture, sel, count) {
   var _a;
   ensureCultureClasses(culture);
   const n = count != null ? count : plugin.data.settings.batchSize;
+  const tradition = culture.traditionId ? NAMING_TRADITIONS[culture.traditionId] : void 0;
   if (sel.kind === "class") {
+    const gender = tradition ? traditionGenderFor(culture, sel.classId) : null;
+    if (tradition && gender) {
+      return withMintPersist(plugin, culture, () => generateTraditionBatch(culture, tradition, "personal", n, gender));
+    }
     return generateBatch(culture, "personal", n, void 0, sel.classId);
   }
   if (sel.category === "place") {
-    const src = resolvePlaceSourceCulture(culture, plugin.data.cultures, (_a = sel.placeType) != null ? _a : "settlement");
+    const placeType = (_a = sel.placeType) != null ? _a : "settlement";
+    const src = resolvePlaceSourceCulture(culture, plugin.data.cultures, placeType);
+    if (tradition) {
+      return withMintPersist(plugin, src, () => generateTraditionBatch(src, tradition, "place", n, "neutral", placeType));
+    }
     return generateBatch(src, "place", n, void 0);
+  }
+  if (tradition && sel.category === "house") {
+    return withMintPersist(plugin, culture, () => generateTraditionBatch(culture, tradition, "house", n));
   }
   return generateBatch(culture, sel.category, n, void 0);
 }

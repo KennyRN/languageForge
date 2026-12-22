@@ -8,11 +8,11 @@ import {
 import {
   AgedSnapshot, Category, ClassLean, ContactDomain, ContactEdge, ContactPreview, ContactType, Culture,
   DriftLevel, DRIFT_PACKS, ENV_DEFAULT_PACK, GeneratedName, NameClass,
-  MOOD_DEFAULT_DRIFT_PACK, Mood, PlaceType, Register,
+  MOOD_DEFAULT_DRIFT_PACK, Mood, NAMING_TRADITIONS, PlaceType, Register,
   SeedTraits, SpellingMode,
   acceptLoanedRoots, addClass, ageCulture, classSpecimens, deriveCulture, editClass,
-  ensureCultureClasses, extractDescriptionFromPage, generateBatch, importNames,
-  makeCultureCard, parseImportInput, previewContactEdge,
+  ensureCultureClasses, extractDescriptionFromPage, generateBatch, generateTraditionBatch, importNames,
+  makeCultureCard, mergeCultures, parseImportInput, previewContactEdge,
   regenerateClassEndings, removeClass, renameCulture, renderGlossaryPage, renderLanguagePage,
   resolveClassEndings, resolvePlaceSourceCulture, reverseSeedCulture,
   seedCulture, visibleClasses, placeholderName,
@@ -319,10 +319,25 @@ export default class LanguageForgePlugin extends Plugin {
     if (file || glossFile) await this.writeCultureNote(culture);
   }
 
+  private dataChangeListeners = new Set<() => void>();
+
+  /** Subscribe to culture-data changes (create / edit / rename). Returns an unsubscribe fn. */
+  onDataChanged(fn: () => void): () => void {
+    this.dataChangeListeners.add(fn);
+    return () => { this.dataChangeListeners.delete(fn); };
+  }
+
+  private notifyDataChanged(): void {
+    for (const fn of this.dataChangeListeners) {
+      try { fn(); } catch (e) { console.error("languageForge: data-change listener failed", e); }
+    }
+  }
+
   upsertCulture(culture: Culture) {
     const i = this.data.cultures.findIndex(c => c.id === culture.id);
     if (i >= 0) this.data.cultures[i] = culture;
     else this.data.cultures.push(culture);
+    this.notifyDataChanged();
   }
 }
 
@@ -372,6 +387,22 @@ const CONTACT_STRENGTHS: { value: number; label: string }[] = [
 ];
 
 const CONTACT_DOMAINS: ContactDomain[] = ["administration", "religion", "warfare", "trade", "place-features"];
+
+/** "Naming tradition" dropdown — shared by the New/Seeded traits and the name-classes editor. */
+function addTraditionSetting(
+  parent: HTMLElement,
+  current: string | undefined,
+  onChange: (traditionId: string | undefined) => void,
+): void {
+  new Setting(parent).setName("Naming tradition")
+    .setDesc("Optional. Shapes names like a real-world culture's: two-part given names, patronymics, epithets, and place-name endings. None keeps the plain generator.")
+    .addDropdown(d => {
+      d.addOption("", "None (plain generator)");
+      for (const [id, t] of Object.entries(NAMING_TRADITIONS)) d.addOption(id, t.label);
+      d.setValue(current && NAMING_TRADITIONS[current] ? current : "")
+        .onChange(v => onChange(v || undefined));
+    });
+}
 
 /** Cultures grouped by generation ascending (Gen 0, Gen 1, …). */
 function culturesByGeneration(cultures: Culture[]): { gen: number; cultures: Culture[] }[] {
@@ -443,6 +474,7 @@ function mintChildDisplayName(source: Culture, existing: Culture[]): string {
 // ---------------------------------------------------------------- create language (tabbed: New / Seeded / Child / Edit)
 
 type CreateLangTab = "new" | "seeded" | "child" | "edit";
+type ChildMode = "branch" | "contact" | "blend";
 
 class CreateLanguageModal extends Modal {
   plugin: LanguageForgePlugin;
@@ -455,8 +487,9 @@ class CreateLanguageModal extends Modal {
   editDescriptions = new Map<string, string>();
   editGen: number | null = null;
 
-  // Child tab — branch (derive) or contact (directed borrowing)
-  childMode: "branch" | "contact" = "branch";
+  // Child tab — branch (derive), contact (directed borrowing) or blend (two+ parents -> one child)
+  childMode: ChildMode = "branch";
+  blendParentIds = new Set<string>();
   branchParentId = "";
   childName = "";
   childDriftLevel: DriftLevel = "sister";
@@ -478,7 +511,7 @@ class CreateLanguageModal extends Modal {
     plugin: LanguageForgePlugin,
     initialTab: CreateLangTab = "new",
     parentId?: string,
-    initialChildMode: "branch" | "contact" = "branch",
+    initialChildMode: ChildMode = "branch",
   ) {
     super(app);
     this.plugin = plugin;
@@ -590,6 +623,7 @@ class CreateLanguageModal extends Modal {
         familiarity: this.traits.familiarity,
         environment: this.traits.environment,
         packs: [...this.traits.packs],
+        traditionId: this.traits.traditionId,
       });
       this.close();
       new CultureCardModal(this.app, this.plugin, culture, true).open();
@@ -635,6 +669,8 @@ class CreateLanguageModal extends Modal {
         d.setValue(this.traits.environment).onChange(v => (this.traits.environment = v));
       });
 
+    addTraditionSetting(parent, this.traits.traditionId, id => (this.traits.traditionId = id));
+
     new Setting(parent)
       .setName("Word themes (optional)")
       .setDesc("Core words — kinship, virtues, nature — are always on. Stack themes to tilt what names mean.");
@@ -655,7 +691,7 @@ class CreateLanguageModal extends Modal {
     if (!this.childDriftPackTouched) this.childDriftPackId = this.defaultChildPack();
 
     parent.createEl("p", {
-      text: "Language aging drifts one parent's sounds into a descendant. Language intermixing connects two existing languages: a donor lends vocabulary, reshaped to fit the borrower's mouth.",
+      text: "Language aging drifts one parent's sounds into a descendant. Language blending fuses two or more parents into a new mixed language. Language intermixing connects two existing languages: a donor lends vocabulary, reshaped to fit the borrower's mouth.",
       cls: "lf-hint",
     });
 
@@ -670,12 +706,13 @@ class CreateLanguageModal extends Modal {
     const genGroups = culturesByGeneration(this.plugin.data.cultures);
 
     new Setting(parent).setName("Mode")
-      .setDesc("Language aging creates a new language. Language intermixing links two existing ones without minting a third.")
+      .setDesc("Aging and blending each create a new language. Intermixing links two existing ones without minting a third.")
       .addDropdown(d => {
         d.addOption("branch", "Language aging");
+        d.addOption("blend", "Language blending (two parents, one child)");
         d.addOption("contact", "Language intermixing");
         d.setValue(this.childMode).onChange(v => {
-          this.childMode = v as "branch" | "contact";
+          this.childMode = v as ChildMode;
           this.contactPreview = null;
           this.contactPendingEdge = null;
           this.render();
@@ -684,6 +721,10 @@ class CreateLanguageModal extends Modal {
 
     if (this.childMode === "contact") {
       this.renderChildContact(parent, buttons);
+      return;
+    }
+    if (this.childMode === "blend") {
+      this.renderChildBlend(parent, buttons);
       return;
     }
 
@@ -706,6 +747,28 @@ class CreateLanguageModal extends Modal {
         d.onChange(v => (this.branchParentId = v));
       });
 
+    this.mountChildCommonControls(parent);
+
+    buttons.addButton(b => b.setButtonText("Derive language").setCta().onClick(() => {
+      const overrides = this.childOverrides();
+      const parentCulture = this.plugin.data.cultures.find(c => c.id === this.branchParentId);
+      if (!parentCulture) { new Notice("Pick a parent language first."); return; }
+      let name = this.childName.trim();
+      if (!name) name = mintChildDisplayName(parentCulture, this.plugin.data.cultures);
+      else if (this.plugin.data.cultures.some(c => c.name.toLowerCase() === name.toLowerCase())) {
+        new Notice("A culture with that name already exists."); return;
+      }
+      const culture = deriveCulture(
+        parentCulture, name, this.childDriftLevel, [this.childDriftPackId], overrides, this.childSpellingMode,
+      );
+      this.close();
+      new CultureCardModal(this.app, this.plugin, culture, true).open();
+    }));
+  }
+
+  /** Name / drift / sound-change pack / spelling / environment — shared by aging and blending;
+   *  both bind the same this.child* fields. */
+  mountChildCommonControls(parent: HTMLElement) {
     new Setting(parent).setName("New language name")
       .setDesc("Optional. Leave blank to mint a name from the parent tongue's generator.")
       .addText(t => t.setPlaceholder("Blank → auto from generator")
@@ -750,23 +813,64 @@ class CreateLanguageModal extends Modal {
         for (const e of ENVIRONMENTS) d.addOption(e, e === "none" ? "None in particular" : e[0].toUpperCase() + e.slice(1));
         d.setValue(this.childEnvironment).onChange(v => (this.childEnvironment = v));
       });
+  }
 
-    buttons.addButton(b => b.setButtonText("Derive language").setCta().onClick(() => {
+  /** Environment choice -> overrides for deriveCulture / mergeCultures. */
+  childOverrides(): { environment?: string; packs?: string[] } {
+    const overrides: { environment?: string; packs?: string[] } = {};
+    if (this.childEnvironment !== "none") {
+      overrides.environment = this.childEnvironment;
       const envPack = ENV_DEFAULT_PACK[this.childEnvironment];
-      const overrides: { environment?: string; packs?: string[] } = {};
-      if (this.childEnvironment !== "none") {
-        overrides.environment = this.childEnvironment;
-        if (envPack) overrides.packs = [envPack];
+      if (envPack) overrides.packs = [envPack];
+    }
+    return overrides;
+  }
+
+  /** Blend: two or more parents fuse into one new language (mergeCultures). */
+  renderChildBlend(parent: HTMLElement, buttons: Setting) {
+    const cultures = this.plugin.data.cultures;
+    if (cultures.length < 2) {
+      parent.createEl("p", {
+        text: "Blending needs at least two languages. Create another one first.",
+        cls: "lf-hint",
+      });
+      return;
+    }
+    for (const id of [...this.blendParentIds]) {
+      if (!cultures.some(c => c.id === id)) this.blendParentIds.delete(id);
+    }
+
+    parent.createEl("p", {
+      text: "Pick two or more parents. Their sounds are pooled, words they share blend into hybrid forms, and a light settling drift runs on top.",
+      cls: "lf-hint",
+    });
+
+    for (const group of culturesByGeneration(cultures)) {
+      new Setting(parent).setName(`Gen ${group.gen}`).setHeading();
+      for (const c of group.cultures) {
+        new Setting(parent).setName(c.name).setDesc(c.summary || "")
+          .addToggle(t => t.setValue(this.blendParentIds.has(c.id)).onChange(on => {
+            if (on) this.blendParentIds.add(c.id); else this.blendParentIds.delete(c.id);
+          }));
       }
-      const parentCulture = this.plugin.data.cultures.find(c => c.id === this.branchParentId);
-      if (!parentCulture) { new Notice("Pick a parent language first."); return; }
+    }
+
+    this.mountChildCommonControls(parent);
+
+    buttons.addButton(b => b.setButtonText("Blend the languages").setCta().onClick(() => {
+      const parents = [...this.blendParentIds]
+        .map(id => this.plugin.data.cultures.find(c => c.id === id))
+        .filter((c): c is Culture => !!c);
+      if (parents.length < 2) { new Notice("Pick at least two parent languages."); return; }
+
       let name = this.childName.trim();
-      if (!name) name = mintChildDisplayName(parentCulture, this.plugin.data.cultures);
+      if (!name) name = mintChildDisplayName(parents[0], this.plugin.data.cultures);
       else if (this.plugin.data.cultures.some(c => c.name.toLowerCase() === name.toLowerCase())) {
         new Notice("A culture with that name already exists."); return;
       }
-      const culture = deriveCulture(
-        parentCulture, name, this.childDriftLevel, [this.childDriftPackId], overrides, this.childSpellingMode,
+
+      const culture = mergeCultures(
+        parents, name, this.childDriftLevel, [this.childDriftPackId], this.childOverrides(), this.childSpellingMode,
       );
       this.close();
       new CultureCardModal(this.app, this.plugin, culture, true).open();
@@ -1364,6 +1468,11 @@ class NameClassesModal extends Modal {
         });
       });
 
+    addTraditionSetting(contentEl, this.culture.traditionId, id => {
+      if (id) this.culture.traditionId = id; else delete this.culture.traditionId;
+      void this.save().then(() => this.render());
+    });
+
     for (const cls of this.culture.classes ?? []) {
       if (this.culture.gendered === false && cls.kind === "gender" && (cls.id === "feminine" || cls.id === "masculine")) {
         continue;
@@ -1696,6 +1805,7 @@ class AgeCultureModal extends Modal {
 
 class FamilyTreeModal extends Modal {
   plugin: LanguageForgePlugin;
+  private unsubscribe: (() => void) | null = null;
 
   constructor(app: App, plugin: LanguageForgePlugin) {
     super(app);
@@ -1705,10 +1815,16 @@ class FamilyTreeModal extends Modal {
   onOpen() {
     this.modalEl.addClass("lf-languages-modal");
     this.modalEl.addClass("lf-family-tree-modal");
+    // Re-render when a language is created or changed while the tree stays open.
+    this.unsubscribe = this.plugin.onDataChanged(() => this.render());
     this.render();
   }
 
-  onClose() { this.contentEl.empty(); }
+  onClose() {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+    this.contentEl.empty();
+  }
 
   render() {
     const { contentEl } = this;
@@ -1771,9 +1887,40 @@ function hubSelectorsFor(culture: Culture): { id: string; label: string; sel: Hu
     out.push({ id: `class:${cls.id}`, label: cls.label, sel: { kind: "class", classId: cls.id } });
   }
   out.push({ id: "cat:house", label: "houses", sel: { kind: "category", category: "house" } });
-  out.push({ id: "cat:place", label: "places", sel: { kind: "category", category: "place", placeType: "settlement" } });
+  // Place types differ only when there is something for them to differ by: an ancestor to
+  // reach back to (place strata) or a tradition with its own settlement/feature endings.
+  // A lone, tradition-less language shows a single "places" entry.
+  const placeTypesMatter = (culture.parentIds?.length ?? 0) > 0 || !!culture.traditionId;
+  if (placeTypesMatter) {
+    out.push({ id: "cat:place", label: "places: settlements", sel: { kind: "category", category: "place", placeType: "settlement" } });
+    out.push({ id: "cat:place:kingdom", label: "places: kingdoms", sel: { kind: "category", category: "place", placeType: "kingdom" } });
+    out.push({ id: "cat:place:continent", label: "places: continents", sel: { kind: "category", category: "place", placeType: "continent" } });
+    out.push({ id: "cat:place:feature", label: "places: rivers, peaks and other features", sel: { kind: "category", category: "place", placeType: "feature" } });
+  } else {
+    out.push({ id: "cat:place", label: "places", sel: { kind: "category", category: "place", placeType: "settlement" } });
+  }
   out.push({ id: "cat:title", label: "titles", sel: { kind: "category", category: "title" } });
   return out;
+}
+
+/** Which tradition gender a class lens maps to; null for custom classes, which keep their
+ *  own endings and root policy and so stay on the plain generator. */
+function traditionGenderFor(culture: Culture, classId: string): "masculine" | "feminine" | "neutral" | null {
+  const cls = culture.classes?.find(c => c.id === classId);
+  if (!cls || cls.kind !== "gender") return null;
+  return cls.id === "masculine" || cls.id === "feminine" ? cls.id : "neutral";
+}
+
+/** Tradition generation mints any concept the tradition needs that the language lacks.
+ *  Those mints must be saved, or the same concept could mint differently next session. */
+function withMintPersist<T>(plugin: LanguageForgePlugin, culture: Culture, run: () => T): T {
+  const before = culture.roots.length;
+  const result = run();
+  if (culture.roots.length !== before) {
+    plugin.upsertCulture(culture);
+    void plugin.persist();
+  }
+  return result;
 }
 
 function hubPackOptions(cultures: Culture[]): HubPackOption[] {
@@ -1800,12 +1947,26 @@ function runHubBatch(
 ): GeneratedName[] {
   ensureCultureClasses(culture);
   const n = count ?? plugin.data.settings.batchSize;
+  // A language with a naming tradition routes people, places and houses through it.
+  // Titles have no tradition patterns, and custom classes keep their own lens.
+  const tradition = culture.traditionId ? NAMING_TRADITIONS[culture.traditionId] : undefined;
   if (sel.kind === "class") {
+    const gender = tradition ? traditionGenderFor(culture, sel.classId) : null;
+    if (tradition && gender) {
+      return withMintPersist(plugin, culture, () => generateTraditionBatch(culture, tradition, "personal", n, gender));
+    }
     return generateBatch(culture, "personal", n, undefined, sel.classId);
   }
   if (sel.category === "place") {
-    const src = resolvePlaceSourceCulture(culture, plugin.data.cultures, sel.placeType ?? "settlement");
+    const placeType = sel.placeType ?? "settlement";
+    const src = resolvePlaceSourceCulture(culture, plugin.data.cultures, placeType);
+    if (tradition) {
+      return withMintPersist(plugin, src, () => generateTraditionBatch(src, tradition, "place", n, "neutral", placeType));
+    }
     return generateBatch(src, "place", n, undefined);
+  }
+  if (tradition && sel.category === "house") {
+    return withMintPersist(plugin, culture, () => generateTraditionBatch(culture, tradition, "house", n));
   }
   return generateBatch(culture, sel.category, n, undefined);
 }
