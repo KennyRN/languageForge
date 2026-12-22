@@ -1,10 +1,8 @@
 // Drift budget — what language history needs from sound change.
-// Tests marked `todo` are not met yet. They run and report on every `npm test` without
-// failing the build. As a phase lands, remove `todo` from each one that turns green: it then
-// becomes a regression test. Phase 1 is done.
+// Phases 1 and 2 meet all of it, so these are regression tests now.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deriveCulture, DRIFT_PACKS, MOOD_DEFAULT_DRIFT_PACK, Culture } from "../src/core";
+import { deriveCulture, DRIFT_PACKS, suggestDriftPack, Culture } from "../src/core";
 import { MOODS, pinClock, proto, changedShare, read } from "./helpers";
 
 pinClock();
@@ -40,17 +38,18 @@ test("Phase 1: no regex lookbehind in the core (older WebKit: Obsidian on iOS < 
   assert.ok(!/\(\?<[=!]/.test(read("src/engine.ts")));
 });
 
-test("Phase 2: each mood's default pack changes at least 10% of its vocabulary", { todo: true }, () => {
+test("Phase 2: the suggested pack changes at least 10% of every mood's vocabulary", () => {
   const weak: string[] = [];
   for (const mood of MOODS) {
     const p = proto(mood, `default-${mood}`);
-    const share = changedShare(p, deriveCulture(p, "D", "distant", [MOOD_DEFAULT_DRIFT_PACK[mood]]));
-    if (share < 0.1) weak.push(`${mood}/${MOOD_DEFAULT_DRIFT_PACK[mood]}=${Math.round(share * 100)}%`);
+    const pack = suggestDriftPack(p);
+    const share = changedShare(p, deriveCulture(p, "D", "sister", [pack]));
+    if (share < 0.1) weak.push(`${mood}/${pack}=${Math.round(share * 100)}%`);
   }
   assert.deepEqual(weak, []);
 });
 
-test("Phase 2: no descent pack is a no-op on any mood", { todo: true }, () => {
+test("Phase 2: no descent pack is a no-op on any mood", () => {
   const dead: string[] = [];
   for (const mood of MOODS) for (const pack of DESCENT) {
     const p = proto(mood, `noop-${mood}`);
@@ -59,7 +58,7 @@ test("Phase 2: no descent pack is a no-op on any mood", { todo: true }, () => {
   assert.deepEqual(dead, []);
 });
 
-test("Phase 2: a five-step chain is still changing at step five", { todo: true }, () => {
+test("Phase 2: a five-step chain is still changing at step five", () => {
   const spent: string[] = [];
   for (const pack of DESCENT) {
     let cur: Culture = proto("harsh", "chain");
@@ -70,7 +69,7 @@ test("Phase 2: a five-step chain is still changing at step five", { todo: true }
   assert.deepEqual(spent, []);
 });
 
-test("Phase 2: four erosion steps make words shorter", { todo: true }, () => {
+test("Phase 2: four erosion steps make words shorter", () => {
   const meanLen = (c: Culture) => c.roots.reduce((t, r) => t + r.form.length, 0) / c.roots.length;
   const longer: string[] = [];
   for (const pack of DESCENT.filter(id => DRIFT_PACKS[id].direction === "erosion")) {

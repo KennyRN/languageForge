@@ -24,7 +24,7 @@ test("each environment matches only where it should", () => {
 });
 
 test("rules feed in order, and capitals and ending dashes survive", () => {
-  assert.equal(evolveWord("Tapa", DRIFT_PACKS.romance_softening.rules), "Tava");
+  assert.equal(evolveWord("Tapa", [law("p", "b", "intervocalic"), law("b", "v", "intervocalic")]), "Tava");
   assert.equal(evolveWord("-tap", [law("t", "d", "initial"), law("p", "b", "final")]), "-tab");
 });
 
@@ -32,6 +32,7 @@ test("the repair pass tidies output and never takes a word's last vowel", () => 
   assert.equal(evolveWord("atha", [law("t", "th", "always")]), "atha");
   assert.equal(evolveWord("katra", [law("a", "", "final")]), "kater");
   assert.equal(evolveWord("ra", [law("a", "", "final")]), "ra");
+  assert.equal(evolveWord("orn", [law("n", "", "final"), law("r", "", "final")]), "orn");
 });
 
 test("every daughter word is the regular outcome of its parent, or flagged", () => {
@@ -40,7 +41,7 @@ test("every daughter word is the regular outcome of its parent, or flagged", () 
     const p = proto(mood, `reg-${mood}`);
     const d = deriveCulture(p, "D", level, [pack]);
     p.roots.forEach((r, i) => {
-      const regular = evolveWord(r.form, d.soundChanges!), got = d.roots[i];
+      const regular = evolveWord(r.form, d.soundChanges!, p.stress), got = d.roots[i];
       if (regular === r.form) { assert.equal(got.form, r.form); assert.equal(got.irregular, undefined); return; }
       affected++;
       if (got.irregular) { flagged++; assert.equal(got.form, r.form); assert.equal(got.irregular.expected, regular); }
@@ -64,7 +65,7 @@ test("stronger drift extends weaker drift rather than rerolling it", () => {
 test("frozen changes are copies, so nothing can edit the pack library through a culture", () => {
   const d = deriveCulture(proto("harsh"), "D", "distant", ["vowel_shift"]);
   d.soundChanges![0].to = "zzz";
-  assert.notEqual(DRIFT_PACKS.vowel_shift.rules[0].to, "zzz");
+  assert.notEqual(DRIFT_PACKS.vowel_shift.waves[0].rules[0].to, "zzz");
 });
 
 test("a word can be traced to the proto-language through every step", () => {

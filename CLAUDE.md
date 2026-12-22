@@ -45,8 +45,9 @@ today, and a Tauri app (storyForge plugin and/or standalone shell) to come.
 ## Roadmap
 The language-history roadmap (regular sound change, deeper drift packs, time and stages,
 proto-lexicon, etymologies, dated contact) is Phases 0 to 6. Phase 0 wired the dead
-UI and added the core build and the test suite. Phase 1 (this state) made sound change
-regular. `tests/drift-budget.test.ts` holds the acceptance tests for Phase 2 as `todo` tests: as each turns green, remove its `todo`.
+UI and added the core build and the test suite. Phase 1 made sound change
+regular. Phase 2 (this state) rebuilt the drift packs as waves. `tests/drift-budget.test.ts`
+holds the acceptance tests for both. Phase 3 (time, stages, history builder) is next.
 
 ## Current status (read before assuming a spec is implemented)
 - **UI wiring, as of Phase 0 (December 2026).** Earlier notes in this file claimed traditions
@@ -64,8 +65,8 @@ regular. `tests/drift-budget.test.ts` holds the acceptance tests for Phase 2 as 
     `assembleMeaning` clips compound stems and applies haplology at the seam.
 - **Sound change, as of Phase 1.** This supersedes the "intensity" wording in older docs.
   - `resolveSoundChanges` decides once per derivation which rules happen and freezes them on
-    the daughter as `Culture.soundChanges`. `DRIFT_PRESETS` is how far down each pack's rule
-    list the derivation gets; it is never a per-word chance.
+    the daughter as `Culture.soundChanges`. `DRIFT_PRESETS` is how much of a
+    wave the derivation goes through; it is never a per-word chance.
   - `evolveWord(form, changes)` is pure and regular. Roots, elements and class endings all go
     through it. Elements are fragments, so word-edge rules respect the slot (`SLOT_EDGES`).
   - `repairWord` tidies after each rule, so packs carry no tidy-up rules. It is mirrored by
@@ -77,8 +78,23 @@ regular. `tests/drift-budget.test.ts` holds the acceptance tests for Phase 2 as 
   - Outcomes depend on parent id, packs and level only (`recipeKey`): no clock, no name.
     Two daughters by the same recipe share their words, and the UI says so.
   - The next release is v2; compatibility with data saved by 0.8.x is not a goal.
-- **Known limits, deliberately left for later phases:** drift packs are spent after
-  a use or two (a regular law leaves itself nothing to change); there is no chronology; roots are name-shaped. See the `todo` tests.
+- **Drift packs, as of Phase 2.**
+  - A descent pack is `waves`: early, middle, late. `Culture.driftProgress` counts the rules a
+    line has been through per pack, so the next derivation carries on and then cycles. A wave
+    that touches under 15% of the vocabulary runs on into the next.
+  - Rules can use sound classes (`V C T D F Z N R`), `before`/`after` contexts, digits for
+    metathesis, and real stress. Digraphs are single sounds. The syntax is documented in
+    `drift-packs.json` `_meta`. `drift_validator.py` mirrors the rule engine, and
+    `tests/drift-waves.test.ts` checks the two agree word for word.
+  - `forecastDrift` says what share of words a pack would change; `suggestDriftPack` picks the
+    default from that. There is no mood-to-pack map any more.
+  - `Culture.wear` tracks syllables lost since the proto-language. Each half syllable moves the
+    register a step towards modern and shortens `syllableRange`.
+- **Known limits, deliberately left for later phases:** the erosion packs do run dry on some
+  vocabularies after three to five full-strength uses, and Germanic hardening after two on
+  soft ones (the forecast shows it); long erosion
+  creates homophones, which nothing resolves until Phase 5; there is no chronology; roots are
+  name-shaped.
 - **All 6 reconciliation.md gaps are done**, and `naming-traditions.json` is wired into real
   generation — the naming system is feature-complete relative to the reconciliation doc.
   - Gap 1 (drift-pack library): `deriveCulture`/`mergeCultures` take `driftPackIds` and apply

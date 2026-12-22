@@ -602,101 +602,916 @@ var DRIFT_PACKS = {
     "effectFamily": "softening",
     "direction": "erosion",
     "appliesTo": "descent",
-    "plainDescription": "Hard stops soften and voice between vowels, then spirantise; doubles simplify.",
+    "plainDescription": "Hard stops soften, turn breathy, then vanish; doubles and endings wear down.",
     "why": "The Western Romance path (Latin to Spanish/Italian): vita-like forms wear toward vida-like ones. Names come out fluid and worn.",
-    "rules": [
-      { "from": "p", "to": "b", "when": "intervocalic", "gloss": "voiceless stop p voices between vowels" },
-      { "from": "t", "to": "d", "when": "intervocalic", "gloss": "voiceless stop t voices between vowels" },
-      { "from": "c", "to": "g", "when": "intervocalic", "gloss": "voiceless stop k/c voices between vowels" },
-      { "from": "k", "to": "g", "when": "intervocalic", "gloss": "voiceless stop k voices between vowels" },
-      { "from": "b", "to": "v", "when": "intervocalic", "gloss": "voiced stop b spirantises (feeds from p>b)" },
-      { "from": "d", "to": "dh", "when": "intervocalic", "gloss": "voiced stop d spirantises to a soft th (feeds from t>d)" },
-      { "from": "g", "to": "gh", "when": "intervocalic", "gloss": "voiced stop g spirantises (feeds from c/k>g)" },
-      { "from": "pp", "to": "p", "when": "always", "gloss": "geminate simplifies" },
-      { "from": "tt", "to": "t", "when": "always", "gloss": "geminate simplifies" },
-      { "from": "kk", "to": "k", "when": "always", "gloss": "geminate simplifies" },
-      { "from": "ll", "to": "l", "when": "always", "gloss": "geminate simplifies" }
+    "waves": [
+      {
+        "stage": "early",
+        "plainDescription": "Voiceless stops voice between vowels, then doubles simplify.",
+        "rules": [
+          {
+            "from": "t",
+            "to": "d",
+            "when": "intervocalic",
+            "gloss": "t voices to d between vowels"
+          },
+          {
+            "from": "k",
+            "to": "g",
+            "when": "intervocalic",
+            "gloss": "k voices to g between vowels"
+          },
+          {
+            "from": "c",
+            "to": "g",
+            "when": "intervocalic",
+            "gloss": "c voices to g between vowels"
+          },
+          {
+            "from": "p",
+            "to": "b",
+            "when": "intervocalic",
+            "gloss": "p voices to b between vowels"
+          },
+          {
+            "from": "pp",
+            "to": "p",
+            "when": "always",
+            "gloss": "double p simplifies"
+          },
+          {
+            "from": "tt",
+            "to": "t",
+            "when": "always",
+            "gloss": "double t simplifies"
+          },
+          {
+            "from": "kk",
+            "to": "k",
+            "when": "always",
+            "gloss": "double k simplifies"
+          },
+          {
+            "from": "ll",
+            "to": "l",
+            "when": "always",
+            "gloss": "double l simplifies"
+          },
+          {
+            "from": "nn",
+            "to": "n",
+            "when": "always",
+            "gloss": "double n simplifies"
+          }
+        ]
+      },
+      {
+        "stage": "middle",
+        "plainDescription": "Voiced stops turn breathy, k softens before front vowels, and weak middle vowels drop.",
+        "rules": [
+          {
+            "from": "d",
+            "to": "dh",
+            "when": "intervocalic",
+            "gloss": "d softens to dh between vowels"
+          },
+          {
+            "from": "g",
+            "to": "gh",
+            "when": "intervocalic",
+            "gloss": "g softens to gh between vowels"
+          },
+          {
+            "from": "b",
+            "to": "v",
+            "when": "intervocalic",
+            "gloss": "b softens to v between vowels"
+          },
+          {
+            "from": "T",
+            "to": "D",
+            "when": "always",
+            "after": "V",
+            "before": "R",
+            "gloss": "a stop voices between a vowel and l or r"
+          },
+          {
+            "from": "T",
+            "to": "D",
+            "when": "always",
+            "after": "R",
+            "before": "V",
+            "gloss": "a stop voices after l or r inside a word"
+          },
+          {
+            "from": "k",
+            "to": "ch",
+            "when": "before_vowel",
+            "before": "i",
+            "gloss": "k softens to ch before i"
+          },
+          {
+            "from": "k",
+            "to": "ch",
+            "when": "before_vowel",
+            "before": "e",
+            "gloss": "k softens to ch before e"
+          },
+          {
+            "from": "V",
+            "to": "",
+            "when": "unstressed",
+            "after": "VC",
+            "before": "CV",
+            "gloss": "unstressed vowels drop out between single consonants"
+          },
+          {
+            "from": "m",
+            "to": "n",
+            "when": "final",
+            "gloss": "final m becomes n"
+          }
+        ]
+      },
+      {
+        "stage": "late",
+        "plainDescription": "Breathy consonants vanish, clusters even out, vowels left side by side merge, and endings wear off.",
+        "rules": [
+          {
+            "from": "gh",
+            "to": "",
+            "when": "after_vowel",
+            "gloss": "gh is lost after a vowel"
+          },
+          {
+            "from": "dh",
+            "to": "",
+            "when": "after_vowel",
+            "gloss": "dh is lost after a vowel"
+          },
+          {
+            "from": "D",
+            "to": "",
+            "when": "always",
+            "after": "V",
+            "before": "R",
+            "gloss": "a voiced stop fades between a vowel and l or r"
+          },
+          {
+            "from": "kt",
+            "to": "tt",
+            "when": "always",
+            "gloss": "kt evens out to tt"
+          },
+          {
+            "from": "rr",
+            "to": "r",
+            "when": "always",
+            "gloss": "double r simplifies"
+          },
+          {
+            "from": "RN",
+            "to": "22",
+            "when": "always",
+            "after": "V",
+            "gloss": "l or r takes on the sound of a following m or n"
+          },
+          {
+            "from": "aa",
+            "to": "a",
+            "when": "always",
+            "gloss": "vowels left touching merge"
+          },
+          {
+            "from": "oo",
+            "to": "o",
+            "when": "always",
+            "gloss": "vowels left touching merge"
+          },
+          {
+            "from": "ae",
+            "to": "e",
+            "when": "always",
+            "gloss": "ae levels to e"
+          },
+          {
+            "from": "au",
+            "to": "o",
+            "when": "always",
+            "gloss": "au levels to o"
+          },
+          {
+            "from": "e",
+            "to": "",
+            "when": "final",
+            "gloss": "final e is lost"
+          },
+          {
+            "from": "o",
+            "to": "",
+            "when": "final",
+            "gloss": "final o is lost"
+          },
+          {
+            "from": "n",
+            "to": "",
+            "when": "final",
+            "after": "V",
+            "gloss": "final n is lost after a vowel"
+          }
+        ]
+      }
     ]
   },
   "celtic_lenition": {
     "effectFamily": "softening",
     "direction": "erosion",
     "appliesTo": "descent",
-    "plainDescription": "Intervocalic consonants weaken toward fricatives and h; m goes to v, s goes to h, then h and final vowels wear away.",
+    "plainDescription": "Consonants between vowels weaken to fricatives and h, which then fade; endings and weak vowels fall.",
     "why": "The Celtic lenition pattern: consonants soften between vowels in distinctive ways (s>h, m>v) that give a different flavour from the Romance path.",
-    "rules": [
-      { "from": "t", "to": "th", "when": "intervocalic", "gloss": "t spirantises" },
-      { "from": "c", "to": "gh", "when": "intervocalic", "gloss": "k/c weakens to a back fricative" },
-      { "from": "k", "to": "gh", "when": "intervocalic", "gloss": "k weakens to a back fricative" },
-      { "from": "b", "to": "v", "when": "intervocalic", "gloss": "b spirantises" },
-      { "from": "m", "to": "v", "when": "intervocalic", "gloss": "nasal lenites to v (the Irish 'mh')" },
-      { "from": "s", "to": "h", "when": "intervocalic", "gloss": "s lenites to h" },
-      { "from": "d", "to": "dh", "when": "intervocalic", "gloss": "d spirantises to a soft th" },
-      { "from": "h", "to": "", "when": "intervocalic", "gloss": "the h from s>h drops between vowels, offsetting the spirantisations" },
-      { "from": "e", "to": "", "when": "final", "gloss": "final unstressed vowel apocope (the ease law)" },
-      { "from": "a", "to": "", "when": "final", "gloss": "final unstressed vowel apocope (the ease law)" }
+    "waves": [
+      {
+        "stage": "early",
+        "plainDescription": "Consonants between vowels weaken to fricatives and h.",
+        "rules": [
+          {
+            "from": "t",
+            "to": "th",
+            "when": "intervocalic",
+            "gloss": "t weakens to th"
+          },
+          {
+            "from": "c",
+            "to": "gh",
+            "when": "intervocalic",
+            "gloss": "c weakens to gh"
+          },
+          {
+            "from": "k",
+            "to": "gh",
+            "when": "intervocalic",
+            "gloss": "k weakens to gh"
+          },
+          {
+            "from": "b",
+            "to": "v",
+            "when": "intervocalic",
+            "gloss": "b weakens to v"
+          },
+          {
+            "from": "m",
+            "to": "v",
+            "when": "intervocalic",
+            "gloss": "m weakens to v (the Irish 'mh')"
+          },
+          {
+            "from": "s",
+            "to": "h",
+            "when": "intervocalic",
+            "gloss": "s weakens to h"
+          },
+          {
+            "from": "d",
+            "to": "dh",
+            "when": "intervocalic",
+            "gloss": "d weakens to dh"
+          },
+          {
+            "from": "g",
+            "to": "gh",
+            "when": "intervocalic",
+            "gloss": "g weakens to gh"
+          }
+        ]
+      },
+      {
+        "stage": "middle",
+        "plainDescription": "The h fades, final vowels fall, and a surviving i colours the vowel before it.",
+        "rules": [
+          {
+            "from": "a",
+            "to": "e",
+            "when": "always",
+            "before": "C+i",
+            "gloss": "a becomes e when the next syllable has i"
+          },
+          {
+            "from": "o",
+            "to": "e",
+            "when": "always",
+            "before": "C+i",
+            "gloss": "o becomes e when the next syllable has i"
+          },
+          {
+            "from": "h",
+            "to": "",
+            "when": "intervocalic",
+            "gloss": "h is lost between vowels"
+          },
+          {
+            "from": "D",
+            "to": "",
+            "when": "always",
+            "after": "R",
+            "before": "V",
+            "gloss": "a voiced stop fades between l or r and a vowel"
+          },
+          {
+            "from": "e",
+            "to": "",
+            "when": "final",
+            "gloss": "final e is lost"
+          },
+          {
+            "from": "a",
+            "to": "",
+            "when": "final",
+            "gloss": "final a is lost"
+          },
+          {
+            "from": "i",
+            "to": "",
+            "when": "final",
+            "gloss": "final i is lost"
+          }
+        ]
+      },
+      {
+        "stage": "late",
+        "plainDescription": "Weak middle vowels drop, and the old fricatives fade in turn.",
+        "rules": [
+          {
+            "from": "V",
+            "to": "",
+            "when": "unstressed",
+            "after": "VC",
+            "before": "CV",
+            "gloss": "unstressed vowels drop out between single consonants"
+          },
+          {
+            "from": "D",
+            "to": "",
+            "when": "always",
+            "after": "V",
+            "before": "R",
+            "gloss": "a voiced stop fades between a vowel and l or r"
+          },
+          {
+            "from": "D",
+            "to": "",
+            "when": "always",
+            "after": "V",
+            "before": "N",
+            "gloss": "a voiced stop fades between a vowel and m or n"
+          },
+          {
+            "from": "rr",
+            "to": "r",
+            "when": "always",
+            "gloss": "double r simplifies"
+          },
+          {
+            "from": "T",
+            "to": "D",
+            "when": "always",
+            "after": "R",
+            "before": "V",
+            "gloss": "a stop voices after l or r inside a word"
+          },
+          {
+            "from": "rg",
+            "to": "r",
+            "when": "final",
+            "gloss": "final rg simplifies to r"
+          },
+          {
+            "from": "gh",
+            "to": "",
+            "when": "after_vowel",
+            "gloss": "gh is lost after a vowel"
+          },
+          {
+            "from": "th",
+            "to": "h",
+            "when": "intervocalic",
+            "gloss": "th weakens to h"
+          },
+          {
+            "from": "nd",
+            "to": "n",
+            "when": "always",
+            "gloss": "nd simplifies to n"
+          },
+          {
+            "from": "dh",
+            "to": "",
+            "when": "final",
+            "gloss": "final dh is lost"
+          },
+          {
+            "from": "o",
+            "to": "",
+            "when": "final",
+            "gloss": "final o is lost"
+          },
+          {
+            "from": "u",
+            "to": "",
+            "when": "final",
+            "gloss": "final u is lost"
+          }
+        ]
+      }
     ]
   },
   "vowel_melting": {
     "effectFamily": "softening",
     "direction": "erosion",
     "appliesTo": "descent",
-    "plainDescription": "Adjacent vowels merge; doubled vowels collapse.",
+    "plainDescription": "Touching vowels merge, weak vowels blur to e, and the blurred ones drop out.",
     "why": "The path toward French-like smoothing, where vowel clusters melt into single sounds and endings blur.",
-    "rules": [
-      { "from": "aa", "to": "a", "when": "always", "gloss": "long vowel simplifies" },
-      { "from": "ee", "to": "e", "when": "always", "gloss": "long vowel simplifies" },
-      { "from": "oo", "to": "o", "when": "always", "gloss": "long vowel simplifies" },
-      { "from": "ii", "to": "i", "when": "always", "gloss": "long vowel simplifies" },
-      { "from": "ae", "to": "e", "when": "always", "gloss": "diphthong monophthongises" },
-      { "from": "oe", "to": "e", "when": "always", "gloss": "diphthong monophthongises" },
-      { "from": "ea", "to": "a", "when": "always", "gloss": "vowel cluster melts" },
-      { "from": "ou", "to": "u", "when": "always", "gloss": "vowel cluster melts" },
-      { "from": "eo", "to": "o", "when": "always", "gloss": "vowel cluster melts" }
+    "waves": [
+      {
+        "stage": "early",
+        "plainDescription": "Doubled and touching vowels melt into single ones.",
+        "rules": [
+          {
+            "from": "aa",
+            "to": "a",
+            "when": "always",
+            "gloss": "long a shortens"
+          },
+          {
+            "from": "ee",
+            "to": "e",
+            "when": "always",
+            "gloss": "long e shortens"
+          },
+          {
+            "from": "oo",
+            "to": "o",
+            "when": "always",
+            "gloss": "long o shortens"
+          },
+          {
+            "from": "ii",
+            "to": "i",
+            "when": "always",
+            "gloss": "long i shortens"
+          },
+          {
+            "from": "ae",
+            "to": "e",
+            "when": "always",
+            "gloss": "ae melts to e"
+          },
+          {
+            "from": "oe",
+            "to": "e",
+            "when": "always",
+            "gloss": "oe melts to e"
+          },
+          {
+            "from": "ea",
+            "to": "a",
+            "when": "always",
+            "gloss": "ea melts to a"
+          },
+          {
+            "from": "ou",
+            "to": "u",
+            "when": "always",
+            "gloss": "ou melts to u"
+          },
+          {
+            "from": "eo",
+            "to": "o",
+            "when": "always",
+            "gloss": "eo melts to o"
+          },
+          {
+            "from": "au",
+            "to": "o",
+            "when": "always",
+            "gloss": "au melts to o"
+          },
+          {
+            "from": "ai",
+            "to": "e",
+            "when": "always",
+            "gloss": "ai melts to e"
+          },
+          {
+            "from": "ia",
+            "to": "e",
+            "when": "always",
+            "gloss": "ia melts to e"
+          },
+          {
+            "from": "o",
+            "to": "a",
+            "when": "unstressed",
+            "gloss": "unstressed o opens to a"
+          },
+          {
+            "from": "u",
+            "to": "o",
+            "when": "unstressed",
+            "gloss": "unstressed u opens to o"
+          }
+        ]
+      },
+      {
+        "stage": "middle",
+        "plainDescription": "Weak vowels blur towards a neutral e.",
+        "rules": [
+          {
+            "from": "a",
+            "to": "e",
+            "when": "unstressed",
+            "gloss": "unstressed a blurs to e"
+          },
+          {
+            "from": "i",
+            "to": "e",
+            "when": "unstressed",
+            "gloss": "unstressed i blurs to e"
+          }
+        ]
+      },
+      {
+        "stage": "late",
+        "plainDescription": "The blurred e drops out, and l and r melt into the vowel before them.",
+        "rules": [
+          {
+            "from": "e",
+            "to": "",
+            "when": "unstressed",
+            "after": "VC",
+            "before": "CV",
+            "gloss": "unstressed e drops out between single consonants"
+          },
+          {
+            "from": "l",
+            "to": "u",
+            "when": "always",
+            "after": "V",
+            "before": "C",
+            "gloss": "l melts into the vowel before it when a consonant follows"
+          },
+          {
+            "from": "r",
+            "to": "",
+            "when": "always",
+            "after": "V",
+            "before": "C",
+            "gloss": "r melts into the vowel before it when a consonant follows"
+          },
+          {
+            "from": "e",
+            "to": "",
+            "when": "final",
+            "gloss": "final e is lost"
+          }
+        ]
+      }
     ]
   },
   "syllable_erosion": {
     "effectFamily": "compression",
     "direction": "erosion",
     "appliesTo": "descent",
-    "plainDescription": "Intervocalic h drops, final unstressed vowels fall away, and resulting doubles simplify.",
+    "plainDescription": "Weak vowels, final sounds and crowded clusters fall away, so words keep getting shorter.",
     "why": "The literal 'Ban-hok becomes Bannock' path (rassaku Part III): speakers wear names down toward what is easiest to say. The clearest demonstration of the ease law.",
-    "rules": [
-      { "from": "h", "to": "", "when": "intervocalic", "gloss": "intervocalic h is dropped" },
-      { "from": "e", "to": "", "when": "final", "gloss": "final unstressed vowel apocope" },
-      { "from": "a", "to": "", "when": "final", "gloss": "final unstressed vowel apocope" },
-      { "from": "nn", "to": "n", "when": "always", "gloss": "geminate simplifies after deletion" },
-      { "from": "ll", "to": "l", "when": "always", "gloss": "geminate simplifies after deletion" },
-      { "from": "tt", "to": "t", "when": "always", "gloss": "geminate simplifies after deletion" }
+    "waves": [
+      {
+        "stage": "early",
+        "plainDescription": "The h between vowels drops and final vowels fall away.",
+        "rules": [
+          {
+            "from": "h",
+            "to": "",
+            "when": "intervocalic",
+            "gloss": "h is lost between vowels"
+          },
+          {
+            "from": "e",
+            "to": "",
+            "when": "final",
+            "gloss": "final e is lost"
+          },
+          {
+            "from": "a",
+            "to": "",
+            "when": "final",
+            "gloss": "final a is lost"
+          },
+          {
+            "from": "nn",
+            "to": "n",
+            "when": "always",
+            "gloss": "double n simplifies"
+          },
+          {
+            "from": "ll",
+            "to": "l",
+            "when": "always",
+            "gloss": "double l simplifies"
+          },
+          {
+            "from": "tt",
+            "to": "t",
+            "when": "always",
+            "gloss": "double t simplifies"
+          }
+        ]
+      },
+      {
+        "stage": "middle",
+        "plainDescription": "Weak middle vowels drop and crowded clusters lose a stop.",
+        "rules": [
+          {
+            "from": "V",
+            "to": "",
+            "when": "unstressed",
+            "after": "VC",
+            "before": "CV",
+            "gloss": "unstressed vowels drop out between single consonants"
+          },
+          {
+            "from": "T",
+            "to": "",
+            "when": "always",
+            "after": "C",
+            "before": "C",
+            "gloss": "a voiceless stop is lost when trapped between consonants"
+          },
+          {
+            "from": "o",
+            "to": "",
+            "when": "final",
+            "gloss": "final o is lost"
+          },
+          {
+            "from": "i",
+            "to": "",
+            "when": "final",
+            "gloss": "final i is lost"
+          },
+          {
+            "from": "u",
+            "to": "",
+            "when": "final",
+            "gloss": "final u is lost"
+          }
+        ]
+      },
+      {
+        "stage": "late",
+        "plainDescription": "Final consonants wear off and vowels left at the end start to weaken.",
+        "rules": [
+          {
+            "from": "T",
+            "to": "",
+            "when": "final",
+            "after": "V",
+            "gloss": "a final voiceless stop is lost after a vowel"
+          },
+          {
+            "from": "D",
+            "to": "",
+            "when": "final",
+            "after": "C",
+            "gloss": "a final voiced stop is lost after a consonant"
+          },
+          {
+            "from": "n",
+            "to": "",
+            "when": "final",
+            "after": "V",
+            "gloss": "final n is lost after a vowel"
+          },
+          {
+            "from": "o",
+            "to": "a",
+            "when": "unstressed",
+            "gloss": "unstressed o opens to a"
+          },
+          {
+            "from": "u",
+            "to": "o",
+            "when": "unstressed",
+            "gloss": "unstressed u opens to o"
+          }
+        ]
+      }
     ]
   },
   "vowel_shift": {
     "effectFamily": "vowel-shift",
     "direction": "shift",
     "appliesTo": "descent",
-    "plainDescription": "A push chain: back vowels raise and the long high front vowel diphthongises. Consonants untouched.",
+    "plainDescription": "Vowels rotate through the mouth in a chain that never quite settles. Consonants stay put.",
     "why": "The Great-Vowel-Shift feel. Ordered as a push chain (o>u fires before a>o) so the vowels rotate without merging into each other.",
-    "rules": [
-      { "from": "ii", "to": "ai", "when": "always", "gloss": "long high front vowel diphthongises" },
-      { "from": "o", "to": "u", "when": "always", "gloss": "mid back vowel raises (fires first to clear the slot)" },
-      { "from": "a", "to": "o", "when": "always", "gloss": "low vowel raises into the vacated slot" }
+    "waves": [
+      {
+        "stage": "early",
+        "plainDescription": "Back vowels raise in a push chain.",
+        "rules": [
+          {
+            "from": "ii",
+            "to": "ai",
+            "when": "always",
+            "gloss": "long i breaks into ai"
+          },
+          {
+            "from": "o",
+            "to": "u",
+            "when": "always",
+            "gloss": "o raises to u, clearing the slot"
+          },
+          {
+            "from": "a",
+            "to": "o",
+            "when": "always",
+            "gloss": "a raises into the vacated slot"
+          }
+        ]
+      },
+      {
+        "stage": "middle",
+        "plainDescription": "Front vowels drop into the space a left behind.",
+        "rules": [
+          {
+            "from": "e",
+            "to": "a",
+            "when": "always",
+            "gloss": "e lowers to a"
+          },
+          {
+            "from": "i",
+            "to": "e",
+            "when": "always",
+            "gloss": "i lowers to e"
+          }
+        ]
+      },
+      {
+        "stage": "late",
+        "plainDescription": "The crowded back vowel moves forward, and the rotation can begin again.",
+        "rules": [
+          {
+            "from": "u",
+            "to": "i",
+            "when": "always",
+            "gloss": "u fronts to i"
+          },
+          {
+            "from": "oi",
+            "to": "ei",
+            "when": "always",
+            "gloss": "oi fronts to ei"
+          }
+        ]
+      }
     ]
   },
   "germanic_hardening": {
     "effectFamily": "hardening",
     "direction": "shift",
     "appliesTo": "descent",
-    "plainDescription": "A Grimm-style consonant shift plus final-obstruent devoicing.",
+    "plainDescription": "A first consonant shift, then vowel colouring and lost endings, then a second consonant shift.",
     "why": "The Germanic path: p/t/k become fricatives while b/d/g harden into p/t/k. Ordered so the two waves stay distinct in a single pass.",
-    "rules": [
-      { "from": "p", "to": "f", "when": "always", "gloss": "voiceless stop spirantises (wave 1, fires before b>p)" },
-      { "from": "t", "to": "th", "when": "always", "gloss": "voiceless stop spirantises" },
-      { "from": "k", "to": "h", "when": "always", "gloss": "voiceless stop spirantises" },
-      { "from": "b", "to": "p", "when": "always", "gloss": "voiced stop hardens into the vacated p slot (wave 2)" },
-      { "from": "d", "to": "t", "when": "always", "gloss": "voiced stop hardens" },
-      { "from": "g", "to": "k", "when": "always", "gloss": "voiced stop hardens" },
-      { "from": "v", "to": "f", "when": "final", "gloss": "final obstruent devoices (easier to release)" },
-      { "from": "z", "to": "s", "when": "final", "gloss": "final obstruent devoices" }
+    "waves": [
+      {
+        "stage": "early",
+        "plainDescription": "The first consonant shift: stops become fricatives, and voiced stops harden.",
+        "rules": [
+          {
+            "from": "p",
+            "to": "f",
+            "when": "always",
+            "gloss": "p becomes f, before b fills its slot"
+          },
+          {
+            "from": "t",
+            "to": "th",
+            "when": "always",
+            "gloss": "t becomes th"
+          },
+          {
+            "from": "k",
+            "to": "h",
+            "when": "always",
+            "gloss": "k becomes h"
+          },
+          {
+            "from": "b",
+            "to": "p",
+            "when": "always",
+            "gloss": "b hardens to p"
+          },
+          {
+            "from": "d",
+            "to": "t",
+            "when": "always",
+            "gloss": "d hardens to t"
+          },
+          {
+            "from": "g",
+            "to": "k",
+            "when": "always",
+            "gloss": "g hardens to k"
+          },
+          {
+            "from": "v",
+            "to": "f",
+            "when": "final",
+            "gloss": "final v hardens to f"
+          },
+          {
+            "from": "z",
+            "to": "s",
+            "when": "final",
+            "gloss": "final z hardens to s"
+          }
+        ]
+      },
+      {
+        "stage": "middle",
+        "plainDescription": "Vowels shift towards a following i, s turns to r, and weak final vowels fall.",
+        "rules": [
+          {
+            "from": "a",
+            "to": "e",
+            "when": "always",
+            "before": "C+i",
+            "gloss": "a becomes e when the next syllable has i"
+          },
+          {
+            "from": "o",
+            "to": "e",
+            "when": "always",
+            "before": "C+i",
+            "gloss": "o becomes e when the next syllable has i"
+          },
+          {
+            "from": "s",
+            "to": "r",
+            "when": "intervocalic",
+            "gloss": "s turns to r between vowels"
+          },
+          {
+            "from": "V",
+            "to": "",
+            "when": "final",
+            "after": "C",
+            "gloss": "a weak final vowel is lost after a consonant"
+          }
+        ]
+      },
+      {
+        "stage": "late",
+        "plainDescription": "The second consonant shift, which refills the slots the first one emptied.",
+        "rules": [
+          {
+            "from": "p",
+            "to": "f",
+            "when": "after_vowel",
+            "gloss": "p opens to f after a vowel"
+          },
+          {
+            "from": "t",
+            "to": "s",
+            "when": "after_vowel",
+            "gloss": "t opens to s after a vowel"
+          },
+          {
+            "from": "k",
+            "to": "ch",
+            "when": "after_vowel",
+            "gloss": "k opens to ch after a vowel"
+          },
+          {
+            "from": "th",
+            "to": "d",
+            "when": "always",
+            "gloss": "th hardens to d"
+          },
+          {
+            "from": "f",
+            "to": "v",
+            "when": "intervocalic",
+            "gloss": "f voices between vowels"
+          },
+          {
+            "from": "a",
+            "to": "e",
+            "when": "unstressed",
+            "gloss": "unstressed a blurs to e"
+          }
+        ]
+      }
     ]
   },
   "prestige_exonym": {
@@ -705,13 +1520,49 @@ var DRIFT_PACKS = {
     "appliesTo": "loanword",
     "plainDescription": "Adapts a foreign name to a borrower who lacks its harder sounds: fricatives plainen, exotic letters simplify, glottal marks drop.",
     "why": "The Confucius mechanic. A donor form is worn to the borrower's simpler phonology as it crosses the contact edge, which is also a readability win. Used by contact edges, not descent chains.",
-    "rules": [
-      { "from": "dh", "to": "d", "when": "always", "gloss": "borrower lacks the soft-th, hears a plain d" },
-      { "from": "gh", "to": "g", "when": "always", "gloss": "borrower lacks the back fricative, hears a plain g" },
-      { "from": "th", "to": "t", "when": "always", "gloss": "borrower flattens th to t" },
-      { "from": "x", "to": "k", "when": "always", "gloss": "borrower reads x as a plain k" },
-      { "from": "'", "to": "", "when": "always", "gloss": "borrower ignores the glottal mark it cannot say" },
-      { "from": "kh", "to": "k", "when": "always", "gloss": "aspirate simplifies" }
+    "waves": [
+      {
+        "stage": "early",
+        "plainDescription": "The borrower's mouth simplifies the sounds it lacks.",
+        "rules": [
+          {
+            "from": "dh",
+            "to": "d",
+            "when": "always",
+            "gloss": "borrower lacks the soft-th, hears a plain d"
+          },
+          {
+            "from": "gh",
+            "to": "g",
+            "when": "always",
+            "gloss": "borrower lacks the back fricative, hears a plain g"
+          },
+          {
+            "from": "th",
+            "to": "t",
+            "when": "always",
+            "gloss": "borrower flattens th to t"
+          },
+          {
+            "from": "x",
+            "to": "k",
+            "when": "always",
+            "gloss": "borrower reads x as a plain k"
+          },
+          {
+            "from": "'",
+            "to": "",
+            "when": "always",
+            "gloss": "borrower ignores the glottal mark it cannot say"
+          },
+          {
+            "from": "kh",
+            "to": "k",
+            "when": "always",
+            "gloss": "aspirate simplifies"
+          }
+        ]
+      }
     ]
   }
 };
@@ -3181,112 +4032,206 @@ var DRIFT_PRESETS = {
   sister: 0.65,
   distant: 1
 };
+var MIN_WAVE_SHARE = 0.15;
 var IRREGULAR_RATE = 0.03;
-var MOOD_DEFAULT_DRIFT_PACK = {
-  harsh: "germanic_hardening",
-  soft: "romance_softening",
-  bright: "vowel_shift",
-  grand: "celtic_lenition",
-  exotic: "vowel_melting"
+var SOUND_CLASSES = {
+  V: ["a", "e", "i", "o", "u"],
+  T: ["p", "t", "k", "c"],
+  D: ["b", "d", "g", "g"],
+  F: ["f", "th", "h", "h"],
+  Z: ["v", "dh", "gh", "gh"],
+  N: ["m", "n"],
+  R: ["l", "r"]
 };
+var toSounds = (s) => {
+  var _a;
+  return (_a = s.match(/[tdgkpscw]h|qu|C\+|[^]/g)) != null ? _a : [];
+};
+var isVowelSound = (s) => s !== void 0 && VOWELS.has(s);
+var isConsonantSound = (s) => s !== void 0 && !VOWELS.has(s) && s !== "y";
+function soundMatches(token, sound) {
+  var _a, _b;
+  if (sound === void 0) return false;
+  if (token === "C" || token === "C+") return isConsonantSound(sound);
+  return (_b = (_a = SOUND_CLASSES[token]) == null ? void 0 : _a.includes(sound)) != null ? _b : token === sound;
+}
+function contextMatches(pattern, sounds, at, dir) {
+  const tokens = toSounds(pattern);
+  if (dir < 0) tokens.reverse();
+  let i = at;
+  for (const tok of tokens) {
+    if (!soundMatches(tok, sounds[i])) return false;
+    i += dir;
+    if (tok === "C+") while (isConsonantSound(sounds[i])) i += dir;
+  }
+  return true;
+}
+function rewriteSounds(rule, fromTokens, matched) {
+  const classes = fromTokens.map((t, k) => ({ t, s: matched[k] })).filter((x) => x.t === "C" || x.t in SOUND_CLASSES);
+  let nth = 0;
+  return toSounds(rule.to).map((tok) => {
+    if (/[1-9]/.test(tok)) return matched[Number(tok) - 1];
+    if (tok !== "C" && !(tok in SOUND_CLASSES)) return tok;
+    const src = classes[nth++];
+    return tok === src.t ? src.s : SOUND_CLASSES[tok][SOUND_CLASSES[src.t].indexOf(src.s)];
+  });
+}
 var WHOLE_WORD = { initial: true, final: true };
 var SLOT_EDGES = {
   start: { initial: true, final: false },
   middle: { initial: false, final: false },
   end: { initial: false, final: true }
 };
-function applyOneRule(word, rule, edges) {
-  const { from, to, when } = rule;
-  const vowelAt = (i) => i >= 0 && i < word.length && VOWELS.has(word[i]);
-  const consonantAt = (i) => i >= 0 && i < word.length && !VOWELS.has(word[i]);
-  const firstVowel = when === "unstressed" ? [...word].findIndex((c) => VOWELS.has(c)) : -1;
+function unstressedSounds(sounds, edges, stress) {
+  let group = -1, inVowel = false;
+  const groups = sounds.map((s, i) => {
+    const v = isVowelSound(s) || s === "y" && i > 0;
+    if (v && !inVowel) group++;
+    inVowel = v;
+    return Math.max(0, group);
+  });
+  if (stress === "initial") return groups.map((g) => !edges.initial || g > 0);
+  const last = Math.max(0, group);
+  if (!edges.final) return groups.map(() => false);
+  return groups.map((g) => (last > 0 || !edges.initial) && g !== last - 1);
+}
+function applyOneRule(word, rule, edges, stress) {
+  const sounds = toSounds(word), from = toSounds(rule.from), out = [];
+  const weak = rule.when === "unstressed" ? unstressedSounds(sounds, edges, stress) : [];
   const eligible = (i) => {
-    const after = i + from.length;
-    switch (when) {
+    const next = i + from.length, left = out[out.length - 1], right = sounds[next];
+    if (rule.before && !contextMatches(rule.before, sounds, next, 1)) return false;
+    if (rule.after && !contextMatches(rule.after, out, out.length - 1, -1)) return false;
+    switch (rule.when) {
       case "always":
         return true;
       case "intervocalic":
-        return vowelAt(i - 1) && vowelAt(after);
+        return isVowelSound(left) && isVowelSound(right);
       case "initial":
         return edges.initial && i === 0;
       case "final":
-        return edges.final && after === word.length;
+        return edges.final && next === sounds.length;
       case "after_vowel":
-        return vowelAt(i - 1);
+        return isVowelSound(left);
       case "before_vowel":
-        return vowelAt(after);
+        return isVowelSound(right);
       case "after_consonant":
-        return consonantAt(i - 1);
+        return isConsonantSound(left);
       case "before_consonant":
-        return consonantAt(after);
+        return isConsonantSound(right);
       case "unstressed":
-        return firstVowel >= 0 && i > firstVowel;
+        return weak[i];
     }
   };
-  let out = "";
-  for (let i = 0; i < word.length; ) {
-    if (word.startsWith(from, i) && eligible(i)) {
-      out += to;
+  for (let i = 0; i < sounds.length; ) {
+    if (from.every((t, k) => soundMatches(t, sounds[i + k])) && eligible(i)) {
+      out.push(...rewriteSounds(rule, from, sounds.slice(i, i + from.length)));
       i += from.length;
-    } else out += word[i++];
+    } else out.push(sounds[i++]);
   }
-  return out;
+  return out.join("");
 }
 function repairWord(word, edges) {
-  let w = word.replace(/([bcdfghjklmnpqrstvwxz])\1{2,}/g, "$1$1").replace(/([cdgkpst])hh+/g, "$1h").replace(/hh+/g, "h").replace(/fh/g, "f").replace(/[aeiou]{3,}/g, (m) => m.slice(0, 2));
+  let w = word.replace(/([bcdfghjklmnpqrstvwxz])\1{2,}/g, "$1$1").replace(/([cdgkpst])hh+/g, "$1h").replace(/hh+/g, "h").replace(/fh/g, "f").replace(/[aeiou]{3,}/g, (m) => m.slice(0, 2)).replace(/((?:[tdgkpscw]h|[^aeiouy]){2})((?:[tdgkpscw]h|[^aeiouy]){2,})/g, "$1e$2");
   if (edges.final) {
-    w = w.replace(/([^aeiouylr])([lr])$/, "$1e$2").replace(/([^aeiouylrmn])([mn])$/, "$1e$2");
+    w = w.replace(/([^aeiouylr])([lr])$/, "$1e$2").replace(/([^aeiouylrmn])([mn])$/, "$1e$2").replace(/([^aeiouylrmnv])(v|dh|gh)$/, "$1e$2").replace(/lr$/, "ler");
   }
   return w;
 }
-function evolveForm(form, changes, edges) {
+function evolveForm(form, changes, edges, stress) {
   const dash = form.startsWith("-");
   const core = form.replace(/^-/, "");
   const hasVowel = (w2) => /[aeiouy]/.test(w2);
   let w = core.toLowerCase();
   for (const rule of changes) {
-    const next = applyOneRule(w, rule, edges);
+    const next = applyOneRule(w, rule, edges, stress);
     if (next === w) continue;
     if (next.length === 0 || hasVowel(w) && !hasVowel(next)) continue;
-    w = repairWord(next, edges);
+    const repaired = repairWord(next, edges);
+    if (edges.initial && edges.final && repaired.length < Math.min(3, w.length)) continue;
+    w = repaired;
   }
   if (/^[A-Z]/.test(core)) w = cap(w);
   return dash ? "-" + w : w;
 }
-function evolveWord(form, changes) {
-  return evolveForm(form, changes, form.startsWith("-") ? SLOT_EDGES.end : WHOLE_WORD);
+function evolveWord(form, changes, stress = "initial") {
+  return evolveForm(form, changes, form.startsWith("-") ? SLOT_EDGES.end : WHOLE_WORD, stress);
 }
-function evolveElements(elements, changes) {
-  const run = (slot) => elements[slot].map((el) => evolveForm(el, changes, SLOT_EDGES[slot]));
+function evolveElements(elements, changes, stress) {
+  const run = (slot) => elements[slot].map((el) => evolveForm(el, changes, SLOT_EDGES[slot], stress));
   return { start: run("start"), middle: run("middle"), end: run("end") };
 }
-function resolveSoundChanges(roots, elements, packs, share) {
-  let words = roots.map((r) => r.form);
-  let els = elements;
-  const out = [];
-  for (const pack of packs) {
-    const live = [];
-    let w = words, e = els;
-    pack.rules.forEach((rule, i) => {
-      const nextW = w.map((x) => evolveWord(x, [rule])), nextE = evolveElements(e, [rule]);
-      if (nextW.some((x, k) => x !== w[k]) || JSON.stringify(nextE) !== JSON.stringify(e)) live.push(i);
-      w = nextW;
-      e = nextE;
-    });
-    const cut = share >= 1 ? pack.rules.length : live.length ? live[Math.ceil(share * live.length) - 1] + 1 : Math.ceil(share * pack.rules.length);
-    const chosen = pack.rules.slice(0, cut).map((r) => ({ ...r }));
-    words = words.map((x) => evolveWord(x, chosen));
-    els = evolveElements(els, chosen);
-    out.push(...chosen);
+var shareChanged = (before, after) => before.length ? after.filter((w, i) => w !== before[i]).length / before.length : 0;
+function resolveSoundChanges(source, packIds, share) {
+  var _a;
+  const { stress } = source;
+  let words = source.roots.map((r) => r.form);
+  const changes = [];
+  const progress = { ...source.driftProgress };
+  for (const id of packIds) {
+    const pack = DRIFT_PACKS[id];
+    if (!pack) continue;
+    const all = pack.waves.flatMap((w2) => w2.rules);
+    const start = (_a = progress[id]) != null ? _a : 0;
+    const waveEnds = pack.waves.map((_, k) => pack.waves.slice(0, k + 1).reduce((n, w2) => n + w2.rules.length, 0));
+    const offered = [];
+    const changedBy = [];
+    let w = words;
+    for (let k = 0; k < all.length; k++) {
+      const at = (start + k) % all.length;
+      if (k > 0 && (at === 0 || waveEnds.includes(at)) && shareChanged(words, w) >= MIN_WAVE_SHARE) break;
+      const rule = all[at];
+      offered.push({ ...rule });
+      w = w.map((x) => evolveWord(x, [rule], stress));
+      changedBy.push(shareChanged(words, w));
+    }
+    const target = share * changedBy[changedBy.length - 1];
+    const cut = share >= 1 ? offered.length : target > 0 ? changedBy.findIndex((c) => c >= target) + 1 : Math.ceil(share * offered.length);
+    const chosen = offered.slice(0, cut);
+    words = words.map((x) => evolveWord(x, chosen, stress));
+    changes.push(...chosen);
+    progress[id] = start + cut;
   }
-  return out;
+  return { changes, progress };
 }
-function evolveRoots(roots, changes, recipe, spellingMode) {
+function forecastDrift(culture, packIds, level) {
+  var _a, _b;
+  const ids = typeof packIds === "string" ? [packIds] : packIds;
+  const { changes } = resolveSoundChanges(culture, ids, DRIFT_PRESETS[level]);
+  const forms = culture.roots.map((r) => r.form);
+  const waves = DRIFT_PACKS[ids[0]].waves;
+  let at = ((_b = (_a = culture.driftProgress) == null ? void 0 : _a[ids[0]]) != null ? _b : 0) % waves.reduce((n, w) => n + w.rules.length, 0);
+  const wave = waves.find((w) => (at -= w.rules.length) < 0);
+  return {
+    packId: ids[0],
+    share: shareChanged(forms, forms.map((f) => evolveWord(f, changes, culture.stress))),
+    stage: wave.stage,
+    stageDescription: wave.plainDescription
+  };
+}
+function suggestDriftPack(culture, level = "sister") {
+  const miss = (id) => Math.abs(forecastDrift(culture, id, level).share - 0.5);
+  return Object.keys(DRIFT_PACKS).filter((id) => DRIFT_PACKS[id].appliesTo === "descent").map((id) => ({ id, d: miss(id) })).sort((a, b) => a.d - b.d)[0].id;
+}
+var WEAR_STEP = 0.5;
+function wearDown(culture, before, priorWear) {
+  const mean = (roots) => roots.reduce((n, r) => n + syllabify(r.form).length, 0) / Math.max(1, roots.length);
+  const wear = priorWear + mean(before) - mean(culture.roots.slice(0, before.length));
+  culture.wear = wear;
+  const steps = Math.floor(Math.max(0, wear) / WEAR_STEP) - Math.floor(Math.max(0, priorWear) / WEAR_STEP);
+  for (let i = 0; i < steps; i++) {
+    const [lo, hi] = culture.syllableRange;
+    culture.syllableRange = [Math.max(2, lo - 1), Math.max(3, hi - 1)];
+    culture.register = culture.register === "ancient" ? "balanced" : "modern";
+    culture.middleChance = Math.max(0.3, culture.middleChance - 0.2);
+  }
+}
+function evolveRoots(roots, changes, stress, recipe, spellingMode) {
   return roots.map((r) => {
     const root = { ...r };
     delete root.irregular;
     if (spellingMode === "etymological" && r.origin.includes("+")) return root;
-    const regular = evolveWord(r.form, changes);
+    const regular = evolveWord(r.form, changes, stress);
     if (regular === r.form) return root;
     if (rngFrom(`${recipe}::irregular::${r.meaning}::${r.form}`)() < IRREGULAR_RATE) root.irregular = { expected: regular };
     else root.form = regular;
@@ -3296,10 +4241,10 @@ function evolveRoots(roots, changes, recipe, spellingMode) {
 function recipeKey(parents, packIds, level) {
   return `${parents.map((p) => p.id).join("+")}::${packIds.join("+")}::${level}`;
 }
-function evolveClasses(classes, changes) {
+function evolveClasses(classes, changes, stress) {
   return classes.map((c) => ({
     ...c,
-    ...c.endings ? { endings: [...new Set(c.endings.map((e) => evolveForm(e, changes, SLOT_EDGES.end)))] } : {},
+    ...c.endings ? { endings: [...new Set(c.endings.map((e) => evolveForm(e, changes, SLOT_EDGES.end, stress)))] } : {},
     ...c.rootPolicy ? { rootPolicy: {
       ...c.rootPolicy,
       include: [...c.rootPolicy.include],
@@ -3329,12 +4274,11 @@ function traceWord(root, culture, allCultures) {
   return steps;
 }
 function deriveCulture(parent, name, driftLevel, driftPackIds, overrides = {}, spellingMode = "phonetic") {
-  var _a, _b, _c, _d, _e;
-  const packs = driftPackIds.map((id) => DRIFT_PACKS[id]).filter((p) => !!p);
+  var _a, _b, _c, _d, _e, _f;
   const seed = `${name}::from::${parent.id}::${Date.now().toString(36)}`;
-  const soundChanges = resolveSoundChanges(parent.roots, parent.elements, packs, DRIFT_PRESETS[driftLevel]);
-  const elements = evolveElements(parent.elements, soundChanges);
-  const roots = evolveRoots(parent.roots, soundChanges, recipeKey([parent], driftPackIds, driftLevel), spellingMode).map((r, i) => ({ ...r, etyma: [{ cultureId: parent.id, form: parent.roots[i].form }] }));
+  const { changes: soundChanges, progress } = resolveSoundChanges(parent, driftPackIds, DRIFT_PRESETS[driftLevel]);
+  const elements = evolveElements(parent.elements, soundChanges, parent.stress);
+  const roots = evolveRoots(parent.roots, soundChanges, parent.stress, recipeKey([parent], driftPackIds, driftLevel), spellingMode).map((r, i) => ({ ...r, etyma: [{ cultureId: parent.id, form: parent.roots[i].form }] }));
   const culture = {
     id: seed,
     name,
@@ -3357,14 +4301,16 @@ function deriveCulture(parent, name, driftLevel, driftPackIds, overrides = {}, s
     driftLevel,
     driftPackIds,
     soundChanges,
+    driftProgress: progress,
     driftMode: "family"
   };
+  wearDown(culture, parent.roots, (_d = parent.wear) != null ? _d : 0);
   if (parent.traditionId) culture.traditionId = parent.traditionId;
-  if ((_d = overrides.packs) == null ? void 0 : _d.length) {
+  if ((_e = overrides.packs) == null ? void 0 : _e.length) {
     applySemanticPacks(culture, [.../* @__PURE__ */ new Set([...culture.appliedPacks, ...overrides.packs])]);
   }
-  if ((_e = parent.classes) == null ? void 0 : _e.length) {
-    culture.classes = evolveClasses(parent.classes, soundChanges);
+  if ((_f = parent.classes) == null ? void 0 : _f.length) {
+    culture.classes = evolveClasses(parent.classes, soundChanges, parent.stress);
     culture.gendered = parent.gendered;
   } else seedGenderClasses(culture);
   refreshSamples(culture);
@@ -3372,9 +4318,8 @@ function deriveCulture(parent, name, driftLevel, driftPackIds, overrides = {}, s
   return culture;
 }
 function mergeCultures(parents, name, driftLevel, driftPackIds, overrides = {}, spellingMode = "phonetic") {
-  var _a, _b, _c, _d, _e, _f, _g;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i;
   if (parents.length < 2) throw new Error("mergeCultures requires at least two parents");
-  const packs = driftPackIds.map((id) => DRIFT_PACKS[id]).filter((p) => !!p);
   const seed = `${name}::merge::${parents.map((p) => p.id).join("+")}::${Date.now().toString(36)}`;
   const recipe = recipeKey(parents, driftPackIds, driftLevel);
   const rng = rngFrom(recipe + "::merge");
@@ -3471,11 +4416,19 @@ function mergeCultures(parents, name, driftLevel, driftPackIds, overrides = {}, 
   };
   const inheritedTradition = (_f = parents.find((p) => p.traditionId)) == null ? void 0 : _f.traditionId;
   if (inheritedTradition) culture.traditionId = inheritedTradition;
-  const soundChanges = resolveSoundChanges(culture.roots, culture.elements, packs, DRIFT_PRESETS[driftLevel] * 0.5);
+  const reached = {};
+  for (const p of parents) for (const [id, n] of Object.entries((_g = p.driftProgress) != null ? _g : {})) reached[id] = Math.max((_h = reached[id]) != null ? _h : 0, n);
+  const { changes: soundChanges, progress } = resolveSoundChanges({ ...culture, driftProgress: reached }, driftPackIds, DRIFT_PRESETS[driftLevel] * 0.5);
+  const beforeSettling = culture.roots;
   culture.soundChanges = soundChanges;
-  culture.elements = evolveElements(culture.elements, soundChanges);
-  culture.roots = evolveRoots(culture.roots, soundChanges, recipe, spellingMode);
-  if ((_g = overrides.packs) == null ? void 0 : _g.length) {
+  culture.driftProgress = progress;
+  culture.elements = evolveElements(culture.elements, soundChanges, culture.stress);
+  culture.roots = evolveRoots(culture.roots, soundChanges, culture.stress, recipe, spellingMode);
+  wearDown(culture, beforeSettling, parents.reduce((n, p) => {
+    var _a2;
+    return n + ((_a2 = p.wear) != null ? _a2 : 0);
+  }, 0) / parents.length);
+  if ((_i = overrides.packs) == null ? void 0 : _i.length) {
     applySemanticPacks(culture, [.../* @__PURE__ */ new Set([...culture.appliedPacks, ...overrides.packs])]);
   }
   seedGenderClasses(culture);
@@ -3484,11 +4437,10 @@ function mergeCultures(parents, name, driftLevel, driftPackIds, overrides = {}, 
   return culture;
 }
 function ageCulture(culture, packId, driftLevel, category = "personal", spellingMode = "phonetic") {
-  const pack = DRIFT_PACKS[packId];
-  if (!pack) throw new Error(`ageCulture: unknown drift pack '${packId}'`);
-  const soundChanges = resolveSoundChanges(culture.roots, culture.elements, [pack], DRIFT_PRESETS[driftLevel]);
-  const modernElements = evolveElements(culture.elements, soundChanges);
-  const modernRoots = evolveRoots(culture.roots, soundChanges, recipeKey([culture], [packId], driftLevel), spellingMode);
+  if (!DRIFT_PACKS[packId]) throw new Error(`ageCulture: unknown drift pack '${packId}'`);
+  const { changes: soundChanges } = resolveSoundChanges(culture, [packId], DRIFT_PRESETS[driftLevel]);
+  const modernElements = evolveElements(culture.elements, soundChanges, culture.stress);
+  const modernRoots = evolveRoots(culture.roots, soundChanges, culture.stress, recipeKey([culture], [packId], driftLevel), spellingMode);
   const modernView = { ...culture, elements: modernElements, roots: modernRoots };
   const archaicRng = rngFrom(`${culture.seed}::age::samples::archaic::${packId}::${driftLevel}`);
   const modernSampleRng = rngFrom(`${culture.seed}::age::samples::modern::${packId}::${driftLevel}`);
@@ -3550,11 +4502,11 @@ function previewContactEdge(donor, borrower, edge, category = "personal") {
   const pool = matching.length >= 3 ? matching : donor.roots;
   const count = Math.max(1, Math.round(edge.strength * pool.length));
   const chosen = sample(rng, pool, Math.min(count, pool.length));
-  const reshapePack = DRIFT_PACKS.prestige_exonym;
+  const reshaping = DRIFT_PACKS.prestige_exonym.waves.flatMap((w) => w.rules);
   const existingForms = borrower.roots.map((r) => r.form.toLowerCase());
   const loanedRoots = [];
   for (const donorRoot of chosen) {
-    const reshaped = evolveWord(donorRoot.form, reshapePack.rules);
+    const reshaped = evolveWord(donorRoot.form, reshaping, borrower.stress);
     if (!legalOnset(reshaped)) continue;
     if (existingForms.some((f) => levenshtein(reshaped.toLowerCase(), f) < 2)) continue;
     existingForms.push(reshaped.toLowerCase());
@@ -3775,6 +4727,7 @@ var WHEN_TEXT = {
   unstressed: "in unstressed syllables"
 };
 function describeSoundChange(c) {
+  if (c.before || c.after || /[A-Z1-9]/.test(c.from + c.to)) return c.gloss;
   return `${c.to ? `${c.from} > ${c.to}` : `${c.from} is lost`} ${WHEN_TEXT[c.when]}`;
 }
 function historyCell(root, culture, allCultures) {
@@ -4624,6 +5577,15 @@ var DRIFT_PACK_LABELS = {
   vowel_shift: "Vowel shift",
   germanic_hardening: "Germanic hardening"
 };
+var DRIFT_STAGE_TEXT = {
+  early: "its early wave",
+  middle: "its middle wave",
+  late: "its late wave"
+};
+function forecastText(parent, packIds, level) {
+  const f = forecastDrift(parent, packIds, level);
+  return `This would change about ${Math.round(f.share * 100)}% of ${parent.name}'s words, starting from ${DRIFT_STAGE_TEXT[f.stage]}: ${f.stageDescription}`;
+}
 function descentPackIds() {
   return Object.keys(DRIFT_PACKS).filter((id) => DRIFT_PACKS[id].appliesTo === "descent");
 }
@@ -4715,6 +5677,7 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
     this.childName = "";
     this.childDriftLevel = "sister";
     this.childDriftPackId = "";
+    this.childSecondPackId = "";
     this.childDriftPackTouched = false;
     this.childSpellingMode = "phonetic";
     this.childEnvironment = "none";
@@ -4735,10 +5698,13 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
     this.childDriftPackId = this.defaultChildPack();
   }
   defaultChildPack() {
-    var _a, _b;
+    var _a;
     const firstParent = this.plugin.data.cultures.find((c) => c.id === this.branchParentId);
-    const mood = firstParent == null ? void 0 : firstParent.mood;
-    return (_b = (_a = mood && MOOD_DEFAULT_DRIFT_PACK[mood]) != null ? _a : descentPackIds()[0]) != null ? _b : "";
+    return firstParent ? suggestDriftPack(firstParent) : (_a = descentPackIds()[0]) != null ? _a : "";
+  }
+  /** The chosen pack, plus the optional second one. */
+  childPackIds() {
+    return [.../* @__PURE__ */ new Set([this.childDriftPackId, this.childSecondPackId])].filter((id) => id !== "");
   }
   onOpen() {
     this.modalEl.addClass("lf-languages-modal");
@@ -4922,9 +5888,12 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
         this.branchParentId = (_c = (_b = (_a = genGroups[0]) == null ? void 0 : _a.cultures[0]) == null ? void 0 : _b.id) != null ? _c : "";
       }
       d.setValue(this.branchParentId);
-      d.onChange((v) => this.branchParentId = v);
+      d.onChange((v) => {
+        this.branchParentId = v;
+        this.render();
+      });
     });
-    this.mountChildCommonControls(parent);
+    this.mountChildCommonControls(parent, this.plugin.data.cultures.find((c) => c.id === this.branchParentId));
     buttons.addButton((b) => b.setButtonText("Derive language").setCta().onClick(() => {
       const overrides = this.childOverrides();
       const parentCulture = this.plugin.data.cultures.find((c) => c.id === this.branchParentId);
@@ -4942,7 +5911,7 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
         parentCulture,
         name,
         this.childDriftLevel,
-        [this.childDriftPackId],
+        this.childPackIds(),
         overrides,
         this.childSpellingMode
       );
@@ -4957,16 +5926,22 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
   }
   /** Name / drift / sound-change pack / spelling / environment — shared by aging and blending;
    *  both bind the same this.child* fields. */
-  mountChildCommonControls(parent) {
+  mountChildCommonControls(parent, forecastFor) {
     new import_obsidian.Setting(parent).setName("New language name").setDesc("Optional. Leave blank to mint a name from the parent tongue's generator.").addText((t) => t.setPlaceholder("Blank \u2192 auto from generator").setValue(this.childName).onChange((v) => this.childName = v.trim()));
+    let updatePackHint = () => {
+    };
     new import_obsidian.Setting(parent).setName("Drift").setDesc("How far the branch has diverged from its parent.").addDropdown((d) => {
       for (const lvl of DRIFT_LEVELS) d.addOption(lvl.value, lvl.label);
-      d.setValue(this.childDriftLevel).onChange((v) => this.childDriftLevel = v);
+      d.setValue(this.childDriftLevel).onChange((v) => {
+        this.childDriftLevel = v;
+        updatePackHint();
+      });
     });
     const packHint = parent.createEl("p", { cls: "lf-hint" });
-    const updatePackHint = () => {
+    updatePackHint = () => {
       const pack = DRIFT_PACKS[this.childDriftPackId];
-      packHint.setText(pack ? `${pack.plainDescription} ${pack.why}` : "");
+      const forecast = forecastFor ? ` ${forecastText(forecastFor, this.childPackIds(), this.childDriftLevel)}` : "";
+      packHint.setText(pack ? `${pack.plainDescription} ${pack.why}${forecast}` : "");
     };
     new import_obsidian.Setting(parent).setName("Sound-change pack").setDesc("The kind of sound change this branch undergoes.").addDropdown((d) => {
       var _a;
@@ -4974,6 +5949,15 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
       d.setValue(this.childDriftPackId).onChange((v) => {
         this.childDriftPackId = v;
         this.childDriftPackTouched = true;
+        updatePackHint();
+      });
+    });
+    new import_obsidian.Setting(parent).setName("Second sound-change pack").setDesc("Optional. Runs after the first, for a branch pulled two ways at once.").addDropdown((d) => {
+      var _a;
+      d.addOption("", "None");
+      for (const id of descentPackIds()) d.addOption(id, (_a = DRIFT_PACK_LABELS[id]) != null ? _a : id);
+      d.setValue(this.childSecondPackId).onChange((v) => {
+        this.childSecondPackId = v;
         updatePackHint();
       });
     });
@@ -5041,7 +6025,7 @@ var CreateLanguageModal = class extends import_obsidian.Modal {
         parents,
         name,
         this.childDriftLevel,
-        [this.childDriftPackId],
+        this.childPackIds(),
         this.childOverrides(),
         this.childSpellingMode
       );
@@ -5788,14 +6772,13 @@ var ImportNamesModal = class extends import_obsidian.Modal {
 };
 var AgeCultureModal = class extends import_obsidian.Modal {
   constructor(app, plugin, culture) {
-    var _a;
     super(app);
     this.driftLevel = "sister";
     this.spellingMode = "phonetic";
     this.snapshot = null;
     this.plugin = plugin;
     this.culture = culture;
-    this.packId = (_a = MOOD_DEFAULT_DRIFT_PACK[culture.mood]) != null ? _a : descentPackIds()[0];
+    this.packId = suggestDriftPack(culture);
   }
   render() {
     const { contentEl } = this;
@@ -5809,7 +6792,7 @@ var AgeCultureModal = class extends import_obsidian.Modal {
     const packHint = contentEl.createEl("p", { cls: "lf-hint" });
     const updatePackHint = () => {
       const pack = DRIFT_PACKS[this.packId];
-      packHint.setText(pack ? `${pack.plainDescription} ${pack.why}` : "");
+      packHint.setText(pack ? `${pack.plainDescription} ${pack.why} ${forecastText(this.culture, [this.packId], this.driftLevel)}` : "");
     };
     new import_obsidian.Setting(contentEl).setName("Sound-change pack").addDropdown((d) => {
       var _a;
@@ -5822,7 +6805,10 @@ var AgeCultureModal = class extends import_obsidian.Modal {
     updatePackHint();
     new import_obsidian.Setting(contentEl).setName("Drift").setDesc("How far the modern form has worn from the archaic one.").addDropdown((d) => {
       for (const lvl of DRIFT_LEVELS) d.addOption(lvl.value, lvl.label);
-      d.setValue(this.driftLevel).onChange((v) => this.driftLevel = v);
+      d.setValue(this.driftLevel).onChange((v) => {
+        this.driftLevel = v;
+        updatePackHint();
+      });
     });
     new import_obsidian.Setting(contentEl).setName("Spelling").setDesc("Etymological keeps blended-compound spellings visible; phonetic respells everything to the worn sound.").addDropdown((d) => {
       d.addOption("phonetic", "Phonetic (respell to the worn sound)");

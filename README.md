@@ -59,11 +59,13 @@ From the family tree you can grow a language into descendants, age one in place,
 
 The **Child** tab has three modes:
 
-- **Language aging:** one parent drifts into a new descendant.
+- **Language aging:** one parent drifts into a new descendant. You can stack two sound-change packs. The form tells you what share of the parent's words would change, and suggests a pack to start from.
 - **Language blending:** two or more parents fuse into one new mixed language.
 - **Language intermixing:** a donor lends loanwords to a borrower; no new language is made.
 
 Sound change is regular: when a language turns *k* into *h*, it does so in every word, which is what makes related languages look related. A few words (about 3%) hold out and keep their old form, and are marked irregular. The language page lists the sound changes in order, and the glossary shows each word's history back to its oldest ancestor.
+
+Each sound-change pack unfolds in three waves (early, middle, late). A descendant carries on from where its parent's line had got to, so a long family keeps changing instead of repeating itself. Languages whose words wear down also drift from an ancient feel towards a modern one, with shorter names.
 
 **Naming traditions**
 
@@ -83,7 +85,7 @@ Once a language has an ancestor or a naming tradition, the generator offers four
 ## Development
 
 - `npm run check` — data validators, type-check, lint and the test suite. Run it before every commit.
-- `npm test` — the tests alone. Tests marked *todo* describe what the drift engine does not do yet; they report without failing the build.
+- `npm test` — the tests alone.
 - `npm run build` — the Obsidian plugin bundle (`main.js`).
 - `npm run build:core` — the host-neutral engine as an ES module (`dist/languageforge-core.mjs`, with type declarations), for use outside Obsidian, for example in a Tauri app.
 
